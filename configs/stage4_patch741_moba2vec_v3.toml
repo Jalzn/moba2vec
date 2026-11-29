@@ -1,0 +1,44 @@
+[experiment]
+arm = "moba2vec_stage1"
+stage = 4
+stage_dir = "stage4_patch741"
+run_name = "moba2vec_v3_patch741_seed0"
+seed = 0
+
+[data]
+shard_profile = "pro_v1"
+split_name = "split_b_cross_patch"
+eval_partition = "test"
+core_pro_only = true
+window_s = 30
+stride_s = 15
+modality = "full"
+drop_networth = false
+temporal_step_s = 1
+
+[model]
+preset = "base"
+d_frame = 256
+l0_layers = 3
+l0_heads = 8
+d_seg = 384
+l1_layers = 4
+l1_heads = 8
+predictor_layers = 2
+proj_dim = 256
+dropout = 0.0
+hero_aware = false
+use_state_recon = true
+
+[train]
+load_checkpoint = "~/moba2vec-storage/checkpoints/stage15c/moba2vec_v3_seed0/stage1_online.safetensors"
+use_amp_bf16 = true
+
+[eval]
+b4b_step_s = 30
+b1_distractor_ratio = 5
+b1_eval_standardized = false
+bootstrap_resamples = 2000
+label_fractions = [1.0, 0.1]
+batch_size = 256
+num_workers = 4

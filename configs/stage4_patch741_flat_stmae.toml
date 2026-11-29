@@ -1,0 +1,37 @@
+[experiment]
+arm = "flat_stmae"
+stage = 4
+stage_dir = "stage4_patch741"
+run_name = "flat_stmae_patch741_seed0"
+seed = 0
+
+[data]
+shard_profile = "pro_v1"
+split_name = "split_b_cross_patch"
+eval_partition = "test"
+core_pro_only = true
+window_s = 30
+stride_s = 15
+modality = "full"
+drop_networth = false
+temporal_step_s = 1
+
+[model]
+preset = "base"
+d_model = 512
+num_layers = 6
+num_heads = 8
+dropout = 0.0
+
+[train]
+load_checkpoint = "~/moba2vec-storage/checkpoints/stage1a/flat_stmae_seed0/flat_stmae_final.safetensors"
+use_amp_bf16 = true
+
+[eval]
+b4b_step_s = 30
+b1_distractor_ratio = 5
+b1_eval_standardized = false
+bootstrap_resamples = 2000
+label_fractions = [1.0, 0.1]
+batch_size = 256
+num_workers = 4
