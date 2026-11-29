@@ -194,3 +194,22 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
     - `MOBA2Vec v3` maintains near-zero confounder CKA (`CKA_draft = 0.084–0.090`, `CKA_econ = 0.002–0.006`) vs higher draft CKA for `FlatSTMAE` (`0.132–0.136`).
     - `FlatSTMAE` scored higher raw B3 (`B3b R@5 = 0.505` vs `MOBA2Vec v3 = 0.218`) — revealing a **lobby slot-order confounder** in pro Dota 2 (teams sit in consistent `pid 0..4` lobby slots, which non-$S_5$-invariant models exploit, whereas exact $S_5 \times S_5$-invariant `MOBA2Vec` cannot!). We will explicitly test this with a $S_5$-permuted B3 audit in Stage 3!
 - **Next:** Run core ablations (`no_tswap`, `jepa_only`, `st_only`, `st_cl`, `rate_60s`, `hero_aware`, `no_networth`) and multi-seed (`seed1`, `seed2`) for `MOBA2Vec v3` on `pro_740`.
+
+---
+
+## 2026-11-29 — Stage 2/3 Complete (`pro_740`, `val`): All 7 Core Ablations, B3 $S_5 \times S_5$ Audit & 3-Seed Stability
+
+- **Stage / Target:** Stage 2 Ablations & Stage 3 Multi-Seed (`results/stage2_ablations/`, `results/stage2_audits/b3_lobby_order_audit/`, `results/stage15c/moba2vec_v3_seed{0,1,2}/`)
+- **Key Findings:**
+  1. **B3 Lobby Slot-Order Confounder Proven (`b3_lobby_order_audit`):** Randomly permuting the 5 hero slots within each team ($S_5 \times S_5$) causes `FlatSTMAE` to collapse from `B3b R@5 = 0.505 -> 0.170` (`mAP 0.236 -> 0.084`, -64%!), whereas exact $S_5 \times S_5$-invariant `MOBA2Vec v3` has **0.000% degradation** (`0.218 -> 0.218`, `mAP 0.100 [0.089, 0.111] > 0.084 [0.076, 0.093]`), winning cleanly under honest slot permutation.
+  2. **H3 Multimodal Fusion (`st_only -> st_cl -> full`):** Monotonic gains across all benchmarks (`B4b: 0.443 -> 0.453 -> 0.461`, `B4c k=5s: 0.742 -> 0.747 -> 0.750`, `B1 Masked mAP: 0.107 -> 0.113 -> 0.118`).
+  3. **H4 Temporal Resolution (`1/60 Hz -> 1 Hz`):** `B4b: 0.268 -> 0.461` (+19.3 pp), `B4c k=5s: 0.663 -> 0.750` (+8.7 pp), `B1 Masked R@5: 0.622 -> 0.706` (+8.4 pp).
+  4. **SSL Objective (`JEPA-only -> Hybrid`):** `B1 Masked R@5: 0.659 -> 0.706` (+4.7 pp), `B4b: 0.441 -> 0.461` (+2.0 pp), `B4a 10% AUROC: 0.825 -> 0.840`.
+  5. **$\mathcal{T}_{180}$ Symmetry (`no_tswap -> full`):** Consistent gains across B1 (`NDCG@10 0.270 -> 0.278`), B4a 10% (`0.836 -> 0.840`), and B4b (`0.456 -> 0.461`).
+  6. **Hero-Agnostic vs Hero-Aware (`hero_aware` FiLM):** Hero IDs act as a severe match-identity shortcut, degrading `B1 Masked R@5` by **-18.3 pp** (`0.706 -> 0.523`) and `B4b` by **-9.2 pp** (`0.461 -> 0.369`), strongly validating our Hero-Agnostic design.
+  7. **Confounder-Free (`no_networth`):** Zeroing all Net-Worth channels retains **99.8%** of performance (`B1 Masked R@5 = 0.707`, `B4a NLL = 0.472`, `B4b = 0.460`, `B4c k=5s = 0.746`).
+  8. **3-Seed Stability (`MOBA2Vec v3`, seeds 0/1/2):**
+     - `B1 Full R@5 = 0.7643 ± 0.0042` | `B1 Masked R@5 = 0.7047 ± 0.0036`
+     - `B4a NLL 100% = 0.4728 ± 0.0018` | `B4a NLL 10% = 0.5094 ± 0.0051` | `B4a AUROC 100% = 0.8505 ± 0.0010`
+     - `B4b AUPRC 100% = 0.4575 ± 0.0041` | `B4c k=0s/3s/5s = 0.7115±0.0001 / 0.7347±0.0006 / 0.7501±0.0001`.
+- **Next:** Stage 4 — Materialize `pro_v1` shards and execute the **single locked confirmatory evaluation** on Patch `7.41` (`split_b_cross_patch.test`, zero-shot cross-patch generalization, H2).

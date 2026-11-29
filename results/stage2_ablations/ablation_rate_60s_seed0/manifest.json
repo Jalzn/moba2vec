@@ -1,0 +1,82 @@
+{
+  "config": {
+    "data": {
+      "core_pro_only": true,
+      "drop_networth": false,
+      "eval_partition": "val",
+      "modality": "full",
+      "shard_profile": "pro_740",
+      "split_name": "split_b_cross_patch",
+      "stride_s": 15,
+      "temporal_step_s": 60,
+      "window_s": 30
+    },
+    "eval": {
+      "b1_distractor_ratio": 5,
+      "b1_eval_standardized": false,
+      "b4b_step_s": 30,
+      "batch_size": 256,
+      "bootstrap_resamples": 2000,
+      "label_fractions": [
+        1.0,
+        0.1
+      ],
+      "num_workers": 4
+    },
+    "experiment": {
+      "arm": "moba2vec_stage1",
+      "run_name": "ablation_rate_60s_seed0",
+      "seed": 0,
+      "stage": 1,
+      "stage_dir": "stage2_ablations"
+    },
+    "model": {
+      "d_frame": 256,
+      "d_seg": 384,
+      "dropout": 0.0,
+      "hero_aware": false,
+      "l0_heads": 8,
+      "l0_layers": 3,
+      "l1_heads": 8,
+      "l1_layers": 4,
+      "predictor_layers": 2,
+      "preset": "base",
+      "proj_dim": 256,
+      "use_state_recon": true
+    },
+    "train": {
+      "batch_matches": 32,
+      "causal_prob": 0.35,
+      "ema_momentum_end": 0.9995,
+      "ema_momentum_start": 0.996,
+      "enable_t_swap": true,
+      "epochs": 35,
+      "event_drop_p": 0.25,
+      "false_neg_gap_s": 60,
+      "grad_clip": 1.0,
+      "lambda_jepa": 1.0,
+      "lambda_nce": 0.5,
+      "lambda_recon": 1.0,
+      "lambda_vc": 0.05,
+      "lr": 0.0003,
+      "macro_dropout_p": 0.75,
+      "map_drop_p": 0.25,
+      "mask_ratio": 0.45,
+      "num_workers": 4,
+      "segments_per_match": 4,
+      "spatial_sigma": 0.025,
+      "suffix_prob": 0.5,
+      "temperature": 0.1,
+      "temporal_jitter_s": 5,
+      "unmasked_contrastive": true,
+      "use_amp_bf16": true,
+      "warmup_epochs": 2,
+      "weight_decay": 0.05
+    }
+  },
+  "config_path": "configs/ablation_rate_60s.toml",
+  "config_sha256_prefix": "81c283b1bc2a",
+  "device": "cuda",
+  "git_sha": "9ff8fc5",
+  "timestamp_utc": "2026-11-29T13:23:16Z"
+}
