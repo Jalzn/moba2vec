@@ -328,6 +328,7 @@ def _evaluate_b4_with_lgbm(
     *,
     label_fractions: Sequence[float],
     n_estimators: int,
+    n_jobs: int,
     bootstrap_resamples: int,
     seed: int,
 ) -> dict[str, object]:
@@ -350,6 +351,7 @@ def _evaluate_b4_with_lgbm(
                 label_fraction=frac,
                 seed=seed,
                 n_estimators=n_estimators,
+                n_jobs=n_jobs,
                 bootstrap_resamples=bootstrap_resamples,
             )
         if b4b_tr and b4b_tu and b4b_ev:
@@ -368,6 +370,7 @@ def _evaluate_b4_with_lgbm(
                 label_fraction=frac,
                 seed=seed,
                 n_estimators=n_estimators,
+                n_jobs=n_jobs,
                 bootstrap_resamples=bootstrap_resamples,
             )
 
@@ -388,6 +391,7 @@ def _evaluate_b4_with_lgbm(
                 label_fraction=1.0,
                 seed=seed,
                 n_estimators=n_estimators,
+                n_jobs=n_jobs,
                 bootstrap_resamples=bootstrap_resamples,
             )
 
@@ -615,6 +619,7 @@ def run_experiment_from_config(
 
     elif arm == "lgbm":
         n_est = _as_int(model_raw.get("n_estimators"), 150)
+        n_jobs = _as_int(model_raw.get("n_jobs"), 1)
         x_b1_tr = _extract_tabular_matrix(
             store,
             b1_tr_items,
@@ -741,6 +746,7 @@ def run_experiment_from_config(
                 b4c_ev,
                 label_fractions=label_fractions,
                 n_estimators=n_est,
+                n_jobs=n_jobs,
                 bootstrap_resamples=bootstrap_resamples,
                 seed=seed,
             )

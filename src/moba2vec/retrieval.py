@@ -14,7 +14,6 @@ from moba2vec.metrics import (
     average_precision_from_relevances,
     cluster_bootstrap_ci,
     compute_linear_cka,
-    ndcg_at_k,
     recall_at_k,
     reciprocal_rank,
 )
@@ -67,6 +66,10 @@ def evaluate_b1_retrieval(
         raise ValueError("embeddings and windows must be non-empty and aligned")
 
     sim = _cosine_sim_matrix(embeddings, embeddings)
+    match_arr = np.array([w.match_id for w in windows], dtype=np.int64)
+    series_arr = np.array([w.series_group_id for w in windows], dtype=object)
+    arch_arr = np.array([w.archetype_id for w in windows], dtype=np.int64)
+    bucket_arr = np.array([w.outcome_bucket for w in windows], dtype=np.int64)
     query_indices = [i for i, w in enumerate(windows) if w.archetype != "neutral"]
 
     r1_vals: list[float] = []
@@ -80,33 +83,41 @@ def evaluate_b1_retrieval(
 
     for qi in query_indices:
         qw = windows[qi]
-        scores = sim[qi].copy()
-        # Exclude same match_id and same series_group_id
-        for gj, gw in enumerate(windows):
-            if gw.match_id == qw.match_id or gw.series_group_id == qw.series_group_id:
-                scores[gj] = -1e9
-
-        order = np.argsort(-scores)
-        rels: list[float] = []
-        for gj in order.tolist():
-            if scores[gj] <= -1e8:
-                continue
-            gw = windows[gj]
-            if gw.archetype == qw.archetype:
-                rels.append(2.0 if gw.outcome_bucket == qw.outcome_bucket else 1.0)
-            else:
-                rels.append(0.0)
-
-        if not any(r > 0.0 for r in rels):
+        valid = (match_arr != qw.match_id) & (series_arr != qw.series_group_id)
+        valid_idx = np.flatnonzero(valid)
+        if valid_idx.size == 0:
             continue
 
-        r1_vals.append(recall_at_k(rels, 1))
-        r5_vals.append(recall_at_k(rels, 5))
-        r10_vals.append(recall_at_k(rels, 10))
-        r20_vals.append(recall_at_k(rels, 20))
-        ap_vals.append(average_precision_from_relevances(rels))
-        mrr_vals.append(reciprocal_rank(rels))
-        ndcg10_vals.append(ndcg_at_k(rels, 10))
+        same_arch = arch_arr[valid_idx] == qw.archetype_id
+        if not bool(np.any(same_arch)):
+            continue
+
+        scores = sim[qi, valid_idx]
+        order = np.argsort(-scores, kind="stable")
+        sa_ord = same_arch[order]
+        sb_ord = bucket_arr[valid_idx[order]] == qw.outcome_bucket
+        rels_arr = np.where(sa_ord, np.where(sb_ord, 2.0, 1.0), 0.0)
+
+        # Fast exact ranking metrics
+        pos_ranks = np.flatnonzero(rels_arr > 0.0) + 1
+        first_rank = int(pos_ranks[0])
+        r1_vals.append(1.0 if first_rank <= 1 else 0.0)
+        r5_vals.append(1.0 if first_rank <= 5 else 0.0)
+        r10_vals.append(1.0 if first_rank <= 10 else 0.0)
+        r20_vals.append(1.0 if first_rank <= 20 else 0.0)
+        mrr_vals.append(1.0 / float(first_rank))
+        hits = np.arange(1, pos_ranks.size + 1, dtype=np.float64)
+        ap_vals.append(float(np.mean(hits / pos_ranks.astype(np.float64))))
+        # Exact NDCG@10 on top-10 + ideal top-10 (since grades are only {0, 1, 2})
+        top10 = rels_arr[:10].tolist()
+        n_two = int(np.sum(rels_arr == 2.0))
+        n_one = int(np.sum(rels_arr == 1.0))
+        ideal_len = min(10, int(rels_arr.size))
+        ideal = ([2.0] * min(ideal_len, n_two)) + ([1.0] * max(0, min(ideal_len - n_two, n_one)))
+        ideal.extend([0.0] * max(0, ideal_len - len(ideal)))
+        dcg = sum(((2.0**rel) - 1.0) / float(np.log2(i + 2.0)) for i, rel in enumerate(top10))
+        idcg = sum(((2.0**rel) - 1.0) / float(np.log2(i + 2.0)) for i, rel in enumerate(ideal))
+        ndcg10_vals.append((dcg / idcg) if idcg > 0.0 else 0.0)
         q_series.append(qw.series_group_id)
 
     if not q_series:

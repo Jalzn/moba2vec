@@ -199,7 +199,7 @@ class _HeroRelationalBlock(nn.Module):
 
         ev = self.edge_val(edge_feat).view(n_batch, n_heroes, n_heroes, nh, hd)
         ev = ev.permute(0, 3, 1, 2, 4)  # (N, H, 10, 10, Dh)
-        out_v = torch.matmul(attn, v) + (attn.unsqueeze(-1) * ev).sum(dim=3)
+        out_v = torch.matmul(attn, v) + torch.matmul(attn.unsqueeze(-2), ev).squeeze(-2)
         out1 = out_v.transpose(1, 2).contiguous().view(n_batch, n_heroes, dim)
         h = h + self.drop(self.proj1(out1))
 

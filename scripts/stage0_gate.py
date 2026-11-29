@@ -210,7 +210,7 @@ def run_gpu_gate(
     storage_root: Path,
     *,
     profile: str = "pro_740",
-    batch_matches: int = 128,
+    batch_matches: int = 32,
     segments_per_match: int = 4,
     num_workers: int = 8,
     num_steps: int = 20,
@@ -308,11 +308,9 @@ def run_gpu_gate(
 
         opt.zero_grad(set_to_none=True)
         with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-            z1, q1, _ = online(h1, m1, mk1, e1, g1)
-            _, q2, _ = online(h2, m2, mk2, e2, g2)
             mask = sample_contiguous_block_mask(bsz, 30, device=h1.device)
-            f1 = online.encode_frames(h1, m1, mk1, e1, g1)
-            ctx = online.segment_encoder.encode_sequence(f1, visible_mask=~mask)
+            z1, q1, ctx = online(h1, m1, mk1, e1, g1, visible_mask=~mask)
+            _, q2, _ = online(h2, m2, mk2, e2, g2)
             pred = online.jepa_predictor(ctx, mask)
             with torch.no_grad():
                 _, _, tgt_seq = target(h1, m1, mk1, e1, g1)

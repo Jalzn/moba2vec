@@ -354,16 +354,23 @@ def train_moba2vec_stage1(
             ep_vc.append(float(loss_vc.item()))
 
         val_diag = _eval_stage1_diagnostics(model, target, val_loader, store, cfg, device)
-        history.append(
-            {
-                "epoch": float(epoch + 1),
-                "lr": float(optimizer.param_groups[0]["lr"]),
-                "train_loss": float(np.mean(ep_total)) if ep_total else float("nan"),
-                "train_jepa": float(np.mean(ep_jepa)) if ep_jepa else float("nan"),
-                "train_nce": float(np.mean(ep_nce)) if ep_nce else float("nan"),
-                "train_vc": float(np.mean(ep_vc)) if ep_vc else float("nan"),
-                **val_diag,
-            }
+        row = {
+            "epoch": float(epoch + 1),
+            "lr": float(optimizer.param_groups[0]["lr"]),
+            "train_loss": float(np.mean(ep_total)) if ep_total else float("nan"),
+            "train_jepa": float(np.mean(ep_jepa)) if ep_jepa else float("nan"),
+            "train_nce": float(np.mean(ep_nce)) if ep_nce else float("nan"),
+            "train_vc": float(np.mean(ep_vc)) if ep_vc else float("nan"),
+            **val_diag,
+        }
+        history.append(row)
+        print(
+            f"[MOBA2Vec] epoch {epoch + 1:02d}/{cfg.epochs} | "
+            f"loss={row['train_loss']:.4f} (jepa={row['train_jepa']:.4f}, "
+            f"nce={row['train_nce']:.4f}, vc={row['train_vc']:.4f}) | "
+            f"val_rankme={row['val_rankme']:.1f} align={row['val_alignment']:.3f} "
+            f"unif={row['val_uniformity']:.3f}",
+            flush=True,
         )
 
     if checkpoint_dir is not None:
@@ -476,14 +483,19 @@ def train_flat_stmae(
                 val_embs.append(vemb.float().cpu())
 
         val_rankme = compute_rankme(torch.cat(val_embs, dim=0)) if val_embs else 0.0
-        history.append(
-            {
-                "epoch": float(epoch + 1),
-                "lr": float(optimizer.param_groups[0]["lr"]),
-                "train_mse_loss": float(np.mean(ep_loss)) if ep_loss else float("nan"),
-                "val_mse_loss": float(np.mean(val_losses)) if val_losses else float("nan"),
-                "val_rankme": val_rankme,
-            }
+        row = {
+            "epoch": float(epoch + 1),
+            "lr": float(optimizer.param_groups[0]["lr"]),
+            "train_mse_loss": float(np.mean(ep_loss)) if ep_loss else float("nan"),
+            "val_mse_loss": float(np.mean(val_losses)) if val_losses else float("nan"),
+            "val_rankme": val_rankme,
+        }
+        history.append(row)
+        print(
+            f"[FlatSTMAE] epoch {epoch + 1:02d}/{cfg.epochs} | "
+            f"train_mse={row['train_mse_loss']:.4f} val_mse={row['val_mse_loss']:.4f} | "
+            f"val_rankme={row['val_rankme']:.1f}",
+            flush=True,
         )
 
     if checkpoint_dir is not None:

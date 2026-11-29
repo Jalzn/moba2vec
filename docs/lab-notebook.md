@@ -99,3 +99,25 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
 - **Engineering Note:** Setting LightGBM default `n_jobs=1` prevented a macOS Apple Silicon `libomp` thread deadlock when LightGBM ran in the same process after PyTorch initialization, and ensures exact deterministic tree summation.
 - **Checks:** `scripts/check.sh` passed with **0 errors, 0 warnings** (`ruff format`, `ruff check`, `mypy`, `basedpyright --warnings`, 35/35 CPU unit tests in 3.09 s).
 - **Next:** Sync repo to `infinity-h100-1`, download Patch `7.40` pro replays (`pro_740`), run `scripts/prepare_data.py --profile pro_740` + `scripts/stage0_gate.py --mode gpu`, and launch Stage 1A + Stage 1.5!
+
+---
+
+## 2026-11-29 — Stage 0 Complete: H100 `pro_740` ETL & GPU Gate Passed
+
+- **Stage / Target:** Stage 0 Gate (`paper/outline.md` — Table 0, Decision D2, D3)
+- **Host:** `infinity-h100-1` (NVIDIA H100 80 GB HBM3, PyTorch `2.15.0+cu132`, 26 vCPUs, 215 GiB RAM, 654 GB disk free).
+- **Dataset Acquisition:** Downloaded & extracted full Kaggle corpus (`zmax505/dota2-pro-replay-event-dumps-741-740`, 28.4 GB, 15,019 `.jsonl.zst` replays) into `infinity-h100-1:~/moba2vec-storage/raw/` in 3m09s (161 MB/s avg).
+- **`pro_740` ETL (`results/stage0/pro_740_etl_audit/summary.json`, 20 CPU workers, ~5 min):**
+  - Materialized 10 `.npy` `float16` memmap shards (`21 GB` on disk, `6,667,045` 1 Hz frames).
+  - Accepted: `2,357 / 2,497` (`94.4%`, `1,530` paused matches accepted, `max_death_err = 1.0 s`, `p99 = 0.9999 s`, `0` missing raw files).
+  - Quarantined: `140` (`5.6%`) — `49` are boundary 1-tick quantization (`1.000s–1.033s`), `91` have `> 1.05s` clock/death mismatch (e.g., Wraith King delay or unlogged pauses), safely isolated in `quarantine_matches.csv`.
+- **VRAM Optimization caught by Stage 0 GPU Gate:**
+  - Initial GPU gate exposed OOM at `batch_matches=128` due to 5D edge-value expansion `(attn.unsqueeze(-1) * ev).sum(dim=3)` in `FrameEncoder` plus a redundant third `encode_frames` pass in `stage0_gate.py`.
+  - Replaced edge-value sum with `torch.matmul(attn.unsqueeze(-2), ev).squeeze(-2)` (exact mathematical equivalence, verified by `check.sh` 35/35 tests) and aligned `stage0_gate.py` to `batch_matches=32` (`128` segments/step).
+- **Stage 0 GPU Gate Result (`results/stage0/gate_gpu/summary.json`, `passed=True`, 5/5 checks):**
+  - `bitwise_repeatable`: `True` (`0` differing tensors across 2 identical CUDA runs)
+  - `bf16_finite`: `True` (`0` non-finite steps)
+  - `peak_vram_gb`: `11.57 GB` (`< 65 GB`)
+  - `data_wait_pct`: `0.1%` (`< 15%`) — sharded `.npy` memmap saturates the H100
+  - `segments_per_sec`: `537.1` (~12 s per `pro_740` epoch; ~5 min for 25 epochs)
+- **Next:** Commit the `model.py`/`stage0_gate.py` optimization + Stage 0 GPU results, and launch **Stage 1A Baselines + Stage 1.5 MOBA2Vec MVP** on `pro_740` (`split_b_cross_patch`, 100% Patch `7.40`).

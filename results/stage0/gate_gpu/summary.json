@@ -1,0 +1,23 @@
+{
+  "checks": {
+    "bf16_finite": true,
+    "bitwise_repeatable": true,
+    "data_wait_under_15pct": true,
+    "disk_free_over_100gb": true,
+    "vram_under_65gb": true
+  },
+  "gpu_name": "NVIDIA H100 80GB HBM3",
+  "metrics": {
+    "batch_segments": 128,
+    "data_wait_pct": 0.1,
+    "differing_tensors": 0,
+    "disk_free_gb": 654.2,
+    "non_finite_steps": 0,
+    "peak_vram_gb": 11.57,
+    "segments_per_sec": 537.1
+  },
+  "mode": "gpu",
+  "passed": true,
+  "profile": "pro_740",
+  "splits_manifest_sha256": "f13c465f63d563b7ade78d6257469a610f0cdb53f64fc02031d70ee96dfcc91a"
+}

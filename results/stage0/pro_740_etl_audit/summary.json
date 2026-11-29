@@ -1,0 +1,64 @@
+{
+  "max_death_error_s_overall": 1.0,
+  "missing_raw_files": 0,
+  "num_accepted": 2357,
+  "num_input": 2497,
+  "num_quarantined": 140,
+  "p99_death_error_s_overall": 0.9999,
+  "paused_matches_accepted": 1530,
+  "profile": "pro_740",
+  "schema_version": 1,
+  "shards": [
+    {
+      "num_frames": 682254,
+      "num_matches": 256,
+      "shard_id": 0
+    },
+    {
+      "num_frames": 690924,
+      "num_matches": 256,
+      "shard_id": 1
+    },
+    {
+      "num_frames": 695136,
+      "num_matches": 256,
+      "shard_id": 2
+    },
+    {
+      "num_frames": 658583,
+      "num_matches": 256,
+      "shard_id": 3
+    },
+    {
+      "num_frames": 717198,
+      "num_matches": 256,
+      "shard_id": 4
+    },
+    {
+      "num_frames": 771871,
+      "num_matches": 256,
+      "shard_id": 5
+    },
+    {
+      "num_frames": 774733,
+      "num_matches": 256,
+      "shard_id": 6
+    },
+    {
+      "num_frames": 724403,
+      "num_matches": 256,
+      "shard_id": 7
+    },
+    {
+      "num_frames": 779280,
+      "num_matches": 256,
+      "shard_id": 8
+    },
+    {
+      "num_frames": 172663,
+      "num_matches": 53,
+      "shard_id": 9
+    }
+  ],
+  "total_frames": 6667045
+}
