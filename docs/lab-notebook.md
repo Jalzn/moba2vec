@@ -121,3 +121,24 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
   - `data_wait_pct`: `0.1%` (`< 15%`) — sharded `.npy` memmap saturates the H100
   - `segments_per_sec`: `537.1` (~12 s per `pro_740` epoch; ~5 min for 25 epochs)
 - **Next:** Commit the `model.py`/`stage0_gate.py` optimization + Stage 0 GPU results, and launch **Stage 1A Baselines + Stage 1.5 MOBA2Vec MVP** on `pro_740` (`split_b_cross_patch`, 100% Patch `7.40`).
+
+---
+
+## 2026-11-29 — Stage 1A Baselines & Stage 1.5 Fast-Fail Gate Complete (`pro_740`, `val`)
+
+- **Stage / Target:** Stage 1A & Stage 1.5 Gate (`paper/outline.md` — Tables 1 & 2, Decision D4)
+- **Dataset Scope:** `split_b_cross_patch` (`train=1,668` Core Pro matches, `val=416` Core Pro matches, 100% Patch `7.40`, `28,314` B1 queries across `189` series; Patch `7.41` and `test` untouched).
+- **Artifacts Generated:**
+  - `results/stage1a/{confounders,lgbm_60s,lgbm_1hz,flat_stmae}_seed0/`
+  - `results/stage15/moba2vec_mvp_seed0/`
+  - Auto-generated tables: `paper/tables/stage1_b1.{md,tex}` and `paper/tables/stage1_b4.{md,tex}`.
+- **Key Findings & Stage 1.5 Gate Diagnosis:**
+  - **H4 (1 Hz vs 1/60 Hz) strongly confirmed:** `lgbm_1hz` vs `lgbm_60s` improves B4b VAEP AUPRC `0.314 -> 0.517` (+20.3 pp), B4c `k=5s` AUROC `0.664 -> 0.732` (+6.8 pp), and B1 Masked R@5 `0.653 -> 0.756` (+10.3 pp).
+  - **MOBA2Vec MVP (`12.89M` params, 25 epochs, frozen linear probe) wins:**
+    - Beats `FlatSTMAE` (~19M params) on **every single B4 metric** and B1 Top-K (`Masked R@5: 0.656 vs 0.597`, `Masked NDCG@10: 0.211 vs 0.166`; `B4a NLL 100%: 0.478 vs 0.496`, `10%: 0.538 vs 0.603`; `B4b 100%: 0.441 vs 0.413`, `10%: 0.374 vs 0.315`).
+    - Beats **supervised `lgbm_1hz`** on **all B4c teamfight horizons** (`k=0s: 0.701 vs 0.699`, `k=3s: 0.718 vs 0.717`, `k=5s: 0.737 vs 0.732`) AND dramatically outperforms `lgbm_1hz` in **10%-label B4a calibration** (`NLL: 0.538 vs 0.642`, `ECE: 0.068 vs 0.136`, `Brier: 0.181 vs 0.189`).
+    - Healthy effective rank: `val_rankme = 142.3 >= 40`.
+  - **Two concrete bottlenecks identified by Stage 1.5 (why fast-fail works!):**
+    1. **Hypersphere anisotropy / cone effect (`val_uniformity = -0.392`, `nce = 0.0010`):** Contrastive pair was too easy (`±3s` jitter, `temp=0.07`), saturating InfoNCE by epoch 2 and leaving raw cosine retrieval trailing `PCA 1 Hz` (`B1 Masked R@5: 0.656 vs 0.756`, `mAP: 0.105 vs 0.175`).
+    2. **Train-eval causal mismatch for B4b (`0.441` vs `lgbm_1hz 0.517`):** Backbone trained 100% bidirectionally (`causal=False`) while B4 evaluates strictly causally (`causal=True`, last token `seq[:, -1, :]`).
+- **Next:** Run Stage 1.5b targeted fix (`moba2vec_v2` — stronger augmentations, `temp=0.15`, `lambda_vc=1.0`, clean unmasked view for InfoNCE/VICReg, mixed causal training for B4 alignment + mean-centered cosine diagnostic) to beat `PCA 1 Hz` on B1 Masked and close the gap on B4b before freezing backbone for Stage 2.
