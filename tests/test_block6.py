@@ -57,7 +57,7 @@ def _load_script_module(name: str, rel_path: str) -> ModuleType:
     return mod
 
 
-def _make_synthetic_storage(root: Path, n_train: int = 4, n_val: int = 2) -> Path:
+def make_synthetic_storage(root: Path, n_train: int = 4, n_val: int = 2) -> Path:
     """Create a minimal valid MOBA2VEC_STORAGE_ROOT with synthetic sharded matches & manifest."""
     rng = np.random.default_rng(123)
     num_frames = PREHORN_SECONDS + 720  # 12 min match -> covers B4a 5m/10m, B4b, B4c, B1
@@ -283,7 +283,7 @@ class TestBlock6(unittest.TestCase):
         seed_everything(1)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            shard_root = _make_synthetic_storage(root)
+            shard_root = make_synthetic_storage(root)
             store = ShardedMatchStore(shard_root)
             device = torch.device("cpu")
 
@@ -386,7 +386,7 @@ class TestBlock6(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            _make_synthetic_storage(root, n_train=4, n_val=2)
+            make_synthetic_storage(root, n_train=4, n_val=2)
             results_root = root / "results"
             tables_dir = root / "tables"
 
