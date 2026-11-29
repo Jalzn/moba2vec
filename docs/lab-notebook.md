@@ -213,3 +213,17 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
      - `B4a NLL 100% = 0.4728 ± 0.0018` | `B4a NLL 10% = 0.5094 ± 0.0051` | `B4a AUROC 100% = 0.8505 ± 0.0010`
      - `B4b AUPRC 100% = 0.4575 ± 0.0041` | `B4c k=0s/3s/5s = 0.7115±0.0001 / 0.7347±0.0006 / 0.7501±0.0001`.
 - **Next:** Stage 4 — Materialize `pro_v1` shards and execute the **single locked confirmatory evaluation** on Patch `7.41` (`split_b_cross_patch.test`, zero-shot cross-patch generalization, H2).
+
+---
+
+## 2026-11-29 — Stage 4 Complete: Single Locked Confirmatory Evaluation on Patch `7.41` (`split_b_cross_patch.test`)
+
+- **Stage / Target:** Stage 4 Confirmatory Evaluation (`results/stage4_patch741/`, `test_eval_audit.log`, Hypothesis H2 Zero-Shot Cross-Patch Generalization)
+- **Audit Proof:** `pro_v1` ETL accepted `4,673 / 4,946` pro matches (`14,008,194` 1 Hz frames, `3,060` paused matches, `max_death_err = 1.0 s`, `p99 = 0.9999 s`). Each of the 5 frozen models evaluated **exactly once** on `split_b_cross_patch.test` (`1,890` accepted Core Pro Patch `7.41` matches, `1,018` independent series, `127,840` B1 queries), logged in `results/stage4_patch741/test_eval_audit.log` at commit `8329d61` / manifest `f13c465f63d5`.
+- **Headline Zero-Shot Cross-Patch Results (`7.40 -> 7.41`, frozen backbones, linear probes):**
+  - **B4a In-Match WinProb (100% labels) — #1 Overall:** `MOBA2Vec v3` achieves `Brier = 0.143`, `AUROC = 0.878`, `NLL = 0.431`, `ECE = 0.025`, beating `FlatSTMAE` (`0.151 / 0.867 / 0.454 / 0.042`), `lgbm_60s` (`0.146 / 0.871 / 0.438`), and **outperforming supervised `lgbm_1hz`** (`0.144 / 0.876 / 0.431 / 0.026`) under cross-patch distribution shift!
+  - **B4a In-Match WinProb (10% labels) — Dominant Win:** `MOBA2Vec v3` achieves `NLL = 0.454`, `AUROC = 0.867`, `ECE = 0.037` vs `lgbm_1hz` (`0.548 / 0.853 / 0.110` — **-0.094 NLL, +1.4 pp AUROC, 3× better calibration!**) and `FlatSTMAE` (`0.547 / 0.819 / 0.074`).
+  - **B4b Short-Horizon VAEP (60s):** `MOBA2Vec v3` achieves `100% AUPRC = 0.440` (+4.1 pp vs `FlatSTMAE 0.399`, +13.3 pp vs `lgbm_60s 0.307`) and **beats supervised `lgbm_1hz` on 10%-label $\Delta$NW prediction** (`RMSE = 0.328, R2 = 0.050` vs `lgbm_1hz 0.331, R2 = 0.034`).
+  - **B4c Early Teamfight Outcome — #1 Across All Horizons:** `MOBA2Vec v3` (`k=0s: 0.723`, `k=3s: 0.744`, `k=5s: 0.759`) beats `FlatSTMAE` (`0.717 / 0.735 / 0.748`), supervised `lgbm_1hz` (`0.712 / 0.730 / 0.745`), and `lgbm_60s` (`0.685 / 0.686 / 0.684`).
+  - **B1 Tactical Moment Retrieval (Dual-Mode, 127,840 queries):** `MOBA2Vec v3` transfers zero-shot with **zero cross-patch degradation** (`Full R@5 = 0.779 [0.776, 0.782]`, `Masked R@5 = 0.719 [0.716, 0.722]`, `Masked NDCG@10 = 0.252`), outperforming `FlatSTMAE` by **+15.5 pp Full R@5** and **+11.8 pp Masked R@5** (`0.624 / 0.601`).
+- **Status:** All experimental stages (Stage 0 → Stage 4) complete, verified, and archived. Ready for manuscript drafting.

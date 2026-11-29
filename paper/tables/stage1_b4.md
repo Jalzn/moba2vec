@@ -18,3 +18,10 @@
 | stage2_ablations/ablation_rate_60s_seed0 | 0.476 | 0.161 | 0.838 | 0.268 | 0.349 | 0.661 | 0.663 |
 | stage2_ablations/ablation_st_cl_seed0 | 0.473 | 0.160 | 0.837 | 0.453 | 0.339 | 0.708 | 0.747 |
 | stage2_ablations/ablation_st_only_seed0 | 0.475 | 0.161 | 0.839 | 0.443 | 0.341 | 0.703 | 0.742 |
+| stage4_patch741/confounders_patch741_seed0:draft_only | 0.998 | 0.315 | 0.543 | 0.071 | 0.340 | 0.522 | 0.522 |
+| stage4_patch741/confounders_patch741_seed0:duration_score | 0.439 | 0.145 | 0.874 | 0.119 | 0.335 | 0.679 | 0.686 |
+| stage4_patch741/confounders_patch741_seed0:economy_only | 0.439 | 0.144 | 0.873 | 0.124 | 0.333 | 0.681 | 0.702 |
+| stage4_patch741/flat_stmae_patch741_seed0 | 0.454 | 0.151 | 0.819 | 0.399 | 0.327 | 0.717 | 0.748 |
+| stage4_patch741/lgbm_1hz_patch741_seed0 | 0.431 | 0.144 | 0.853 | 0.500 | 0.320 | 0.712 | 0.745 |
+| stage4_patch741/lgbm_60s_patch741_seed0 | 0.438 | 0.146 | 0.850 | 0.307 | 0.331 | 0.685 | 0.684 |
+| stage4_patch741/moba2vec_v3_patch741_seed0 | 0.431 | 0.143 | 0.867 | 0.440 | 0.325 | 0.723 | 0.759 |

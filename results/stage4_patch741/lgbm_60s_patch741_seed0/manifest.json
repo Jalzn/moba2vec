@@ -1,0 +1,42 @@
+{
+  "config": {
+    "data": {
+      "core_pro_only": true,
+      "drop_networth": false,
+      "eval_partition": "test",
+      "modality": "full",
+      "shard_profile": "pro_v1",
+      "split_name": "split_b_cross_patch",
+      "stride_s": 15,
+      "temporal_step_s": 60,
+      "window_s": 30
+    },
+    "eval": {
+      "b1_distractor_ratio": 5,
+      "b4b_step_s": 30,
+      "batch_size": 128,
+      "bootstrap_resamples": 2000,
+      "label_fractions": [
+        1.0,
+        0.1
+      ],
+      "num_workers": 0
+    },
+    "experiment": {
+      "arm": "lgbm",
+      "run_name": "lgbm_60s_patch741_seed0",
+      "seed": 0,
+      "stage": 4,
+      "stage_dir": "stage4_patch741"
+    },
+    "model": {
+      "n_estimators": 200,
+      "n_jobs": 8
+    }
+  },
+  "config_path": "configs/stage4_patch741_lgbm_60s.toml",
+  "config_sha256_prefix": "c99b7404b58c",
+  "device": "cpu",
+  "git_sha": "8329d61",
+  "timestamp_utc": "2026-11-29T20:50:49Z"
+}

@@ -1,0 +1,50 @@
+{
+  "config": {
+    "data": {
+      "core_pro_only": true,
+      "drop_networth": false,
+      "eval_partition": "test",
+      "modality": "full",
+      "shard_profile": "pro_v1",
+      "split_name": "split_b_cross_patch",
+      "stride_s": 15,
+      "temporal_step_s": 1,
+      "window_s": 30
+    },
+    "eval": {
+      "b1_distractor_ratio": 5,
+      "b1_eval_standardized": false,
+      "b4b_step_s": 30,
+      "batch_size": 256,
+      "bootstrap_resamples": 2000,
+      "label_fractions": [
+        1.0,
+        0.1
+      ],
+      "num_workers": 4
+    },
+    "experiment": {
+      "arm": "flat_stmae",
+      "run_name": "flat_stmae_patch741_seed0",
+      "seed": 0,
+      "stage": 4,
+      "stage_dir": "stage4_patch741"
+    },
+    "model": {
+      "d_model": 512,
+      "dropout": 0.0,
+      "num_heads": 8,
+      "num_layers": 6,
+      "preset": "base"
+    },
+    "train": {
+      "load_checkpoint": "~/moba2vec-storage/checkpoints/stage1a/flat_stmae_seed0/flat_stmae_final.safetensors",
+      "use_amp_bf16": true
+    }
+  },
+  "config_path": "configs/stage4_patch741_flat_stmae.toml",
+  "config_sha256_prefix": "d5274a8b9842",
+  "device": "cuda",
+  "git_sha": "8329d61",
+  "timestamp_utc": "2026-11-29T20:26:15Z"
+}

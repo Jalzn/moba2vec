@@ -1,0 +1,109 @@
+{
+  "max_death_error_s_overall": 1.0,
+  "missing_raw_files": 0,
+  "num_accepted": 4673,
+  "num_input": 4946,
+  "num_quarantined": 273,
+  "p99_death_error_s_overall": 0.9999,
+  "paused_matches_accepted": 3060,
+  "profile": "pro_v1",
+  "schema_version": 1,
+  "shards": [
+    {
+      "num_frames": 682254,
+      "num_matches": 256,
+      "shard_id": 0
+    },
+    {
+      "num_frames": 690924,
+      "num_matches": 256,
+      "shard_id": 1
+    },
+    {
+      "num_frames": 695136,
+      "num_matches": 256,
+      "shard_id": 2
+    },
+    {
+      "num_frames": 658583,
+      "num_matches": 256,
+      "shard_id": 3
+    },
+    {
+      "num_frames": 717198,
+      "num_matches": 256,
+      "shard_id": 4
+    },
+    {
+      "num_frames": 771871,
+      "num_matches": 256,
+      "shard_id": 5
+    },
+    {
+      "num_frames": 774733,
+      "num_matches": 256,
+      "shard_id": 6
+    },
+    {
+      "num_frames": 722482,
+      "num_matches": 256,
+      "shard_id": 7
+    },
+    {
+      "num_frames": 770094,
+      "num_matches": 256,
+      "shard_id": 8
+    },
+    {
+      "num_frames": 788712,
+      "num_matches": 256,
+      "shard_id": 9
+    },
+    {
+      "num_frames": 788385,
+      "num_matches": 256,
+      "shard_id": 10
+    },
+    {
+      "num_frames": 809927,
+      "num_matches": 256,
+      "shard_id": 11
+    },
+    {
+      "num_frames": 820130,
+      "num_matches": 256,
+      "shard_id": 12
+    },
+    {
+      "num_frames": 848948,
+      "num_matches": 256,
+      "shard_id": 13
+    },
+    {
+      "num_frames": 782465,
+      "num_matches": 256,
+      "shard_id": 14
+    },
+    {
+      "num_frames": 833485,
+      "num_matches": 256,
+      "shard_id": 15
+    },
+    {
+      "num_frames": 811573,
+      "num_matches": 256,
+      "shard_id": 16
+    },
+    {
+      "num_frames": 835629,
+      "num_matches": 256,
+      "shard_id": 17
+    },
+    {
+      "num_frames": 205665,
+      "num_matches": 65,
+      "shard_id": 18
+    }
+  ],
+  "total_frames": 14008194
+}
