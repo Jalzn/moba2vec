@@ -1,0 +1,58 @@
+[experiment]
+arm = "moba2vec_stage1"
+stage = 1
+stage_dir = "stage15"
+run_name = "moba2vec_mvp_seed0"
+seed = 0
+
+[data]
+shard_profile = "pro_740"
+split_name = "split_b_cross_patch"
+eval_partition = "val"
+core_pro_only = true
+window_s = 30
+stride_s = 15
+modality = "full"
+drop_networth = false
+temporal_step_s = 1
+
+[model]
+preset = "base"
+d_frame = 256
+l0_layers = 3
+l0_heads = 8
+d_seg = 384
+l1_layers = 4
+l1_heads = 8
+predictor_layers = 2
+proj_dim = 256
+dropout = 0.0
+hero_aware = false
+
+[train]
+epochs = 25
+batch_matches = 32
+segments_per_match = 4
+lr = 3e-4
+weight_decay = 0.05
+warmup_epochs = 2
+grad_clip = 1.0
+mask_ratio = 0.45
+ema_momentum_start = 0.996
+ema_momentum_end = 0.9995
+lambda_jepa = 1.0
+lambda_nce = 0.5
+lambda_vc = 0.1
+temperature = 0.07
+false_neg_gap_s = 60
+enable_t_swap = true
+num_workers = 4
+use_amp_bf16 = true
+
+[eval]
+b4b_step_s = 30
+b1_distractor_ratio = 5
+bootstrap_resamples = 2000
+label_fractions = [1.0, 0.1]
+batch_size = 256
+num_workers = 4

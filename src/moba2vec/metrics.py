@@ -1,0 +1,337 @@
+"""Evaluation metrics, latent diagnostics, series-level bootstrap, Soft-DTW & Sinkhorn OT."""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+import torch
+from numpy.typing import NDArray
+from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
+
+
+@dataclass(frozen=True)
+class BootstrapCI:
+    """Point estimate and 95% confidence interval from series-level Cluster Bootstrap."""
+
+    mean: float
+    ci_low: float
+    ci_high: float
+    n_series: int
+
+
+# ---------------------------------------------------------------------------
+# Ranking metrics (B1, B2, B3)
+# ---------------------------------------------------------------------------
+def recall_at_k(relevances: Sequence[float], k: int) -> float:
+    """Binary hit@k (1.0 if any item in top-k has relevance > 0, else 0.0)."""
+    top = relevances[:k]
+    return 1.0 if any(r > 0.0 for r in top) else 0.0
+
+
+def average_precision_from_relevances(relevances: Sequence[float]) -> float:
+    """Average precision for one ranked list of non-negative relevance scores."""
+    hits = 0
+    acc = 0.0
+    for rank, rel in enumerate(relevances, start=1):
+        if rel > 0.0:
+            hits += 1
+            acc += hits / float(rank)
+    return acc / float(hits) if hits > 0 else 0.0
+
+
+def reciprocal_rank(relevances: Sequence[float]) -> float:
+    """Reciprocal rank of the first relevant item (relevance > 0)."""
+    for rank, rel in enumerate(relevances, start=1):
+        if rel > 0.0:
+            return 1.0 / float(rank)
+    return 0.0
+
+
+def ndcg_at_k(relevances: Sequence[float], k: int) -> float:
+    """Normalized Discounted Cumulative Gain at k for graded relevances."""
+    top = list(relevances[:k])
+    if not top:
+        return 0.0
+    dcg = sum(((2.0**rel) - 1.0) / math.log2(i + 2.0) for i, rel in enumerate(top))
+    ideal = sorted(relevances, reverse=True)[:k]
+    idcg = sum(((2.0**rel) - 1.0) / math.log2(i + 2.0) for i, rel in enumerate(ideal))
+    return (dcg / idcg) if idcg > 0.0 else 0.0
+
+
+# ---------------------------------------------------------------------------
+# Classification & calibration metrics (B4, B5)
+# ---------------------------------------------------------------------------
+def expected_calibration_error(
+    y_true: NDArray[np.int64],
+    y_prob: NDArray[np.float64],
+    *,
+    n_bins: int = 15,
+) -> float:
+    """15-bin Expected Calibration Error (ECE)."""
+    if y_true.size == 0:
+        return 0.0
+    probs = np.clip(y_prob, 0.0, 1.0)
+    edges = np.linspace(0.0, 1.0, n_bins + 1)
+    ece = 0.0
+    n = float(y_true.size)
+    for i in range(n_bins):
+        lo, hi = float(edges[i]), float(edges[i + 1])
+        mask = (probs >= lo) & (probs <= hi if i == n_bins - 1 else probs < hi)
+        cnt = int(np.sum(mask))
+        if cnt > 0:
+            acc = float(np.mean(y_true[mask]))
+            conf = float(np.mean(probs[mask]))
+            ece += (cnt / n) * abs(acc - conf)
+    return float(ece)
+
+
+def binary_prob_metrics(
+    y_true: NDArray[np.int64],
+    y_prob: NDArray[np.float64],
+) -> dict[str, float]:
+    """Compute Log-Loss, Brier, AUROC, AUPRC, Macro-F1, and ECE for binary predictions."""
+    probs = np.clip(y_prob.astype(np.float64), 1e-6, 1.0 - 1e-6)
+    yt = y_true.astype(np.int64)
+    brier = float(np.mean((probs - yt) ** 2))
+    nll = float(log_loss(yt, probs, labels=[0, 1]))
+    ece = expected_calibration_error(yt, probs)
+    preds = (probs >= 0.5).astype(np.int64)
+    f1s: list[float] = []
+    for cls in (0, 1):
+        tp = float(np.sum((yt == cls) & (preds == cls)))
+        fp = float(np.sum((yt != cls) & (preds == cls)))
+        fn = float(np.sum((yt == cls) & (preds != cls)))
+        denom = 2.0 * tp + fp + fn
+        f1s.append((2.0 * tp / denom) if denom > 0.0 else 0.0)
+    macro_f1 = 0.5 * (f1s[0] + f1s[1])
+
+    has_both = int(np.unique(yt).size) == 2
+    auroc = float(roc_auc_score(yt, probs)) if has_both else float("nan")
+    auprc = float(average_precision_score(yt, probs)) if has_both else float("nan")
+    return {
+        "log_loss": nll,
+        "brier": brier,
+        "auroc": auroc,
+        "auprc": auprc,
+        "macro_f1": macro_f1,
+        "ece": ece,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Latent space diagnostics (RankMe, Alignment & Uniformity, Linear CKA)
+# ---------------------------------------------------------------------------
+def compute_rankme(embeddings: torch.Tensor | NDArray[np.floating], eps: float = 1e-7) -> float:
+    """Effective rank of an embedding matrix (Garrido et al., ICML 2023)."""
+    z = (
+        embeddings.detach().float()
+        if isinstance(embeddings, torch.Tensor)
+        else torch.from_numpy(np.asarray(embeddings, dtype=np.float32))
+    )
+    if z.ndim != 2 or z.shape[0] < 2:
+        return 0.0
+    # Center to avoid a dominant constant mean direction inflating apparent collapse
+    zc = z - z.mean(dim=0, keepdim=True)
+    svals = torch.linalg.svdvals(zc)
+    p = svals / (svals.sum() + eps)
+    ent = -(p * torch.log(p + eps)).sum()
+    return float(torch.exp(ent).item())
+
+
+def compute_alignment_uniformity(
+    z1: torch.Tensor,
+    z2: torch.Tensor,
+    *,
+    alpha: float = 2.0,
+    t: float = 2.0,
+) -> tuple[float, float]:
+    """Alignment and Uniformity on the unit hypersphere (Wang & Isola, ICML 2020)."""
+    u1 = torch.nn.functional.normalize(z1.detach().float(), dim=-1)
+    u2 = torch.nn.functional.normalize(z2.detach().float(), dim=-1)
+    alignment = float((u1 - u2).norm(p=2, dim=1).pow(alpha).mean().item())
+
+    if u1.shape[0] < 2:
+        return alignment, 0.0
+    pdist_sq = torch.pdist(u1, p=2).pow(2)
+    uniformity = float(torch.log(torch.exp(-t * pdist_sq).mean() + 1e-12).item())
+    return alignment, uniformity
+
+
+def compute_linear_cka(
+    x: NDArray[np.floating],
+    y: NDArray[np.floating],
+) -> float:
+    """Centered Kernel Alignment (Linear CKA) between two representation matrices (N, D)."""
+    xf = np.asarray(x, dtype=np.float64)
+    yf = np.asarray(y, dtype=np.float64)
+    if xf.shape[0] != yf.shape[0] or xf.shape[0] < 2:
+        raise ValueError("Linear CKA requires matched sample counts >= 2")
+    xc = xf - xf.mean(axis=0, keepdims=True)
+    yc = yf - yf.mean(axis=0, keepdims=True)
+    hsic_xy = float(np.sum((xc.T @ yc) ** 2))
+    hsic_xx = float(np.sum((xc.T @ xc) ** 2))
+    hsic_yy = float(np.sum((yc.T @ yc) ** 2))
+    denom = math.sqrt(max(hsic_xx * hsic_yy, 1e-24))
+    return hsic_xy / denom if denom > 0.0 else 0.0
+
+
+# ---------------------------------------------------------------------------
+# Series-level Cluster Bootstrap & Holm-Bonferroni (Decision D7)
+# ---------------------------------------------------------------------------
+def cluster_bootstrap_ci(
+    values: Sequence[float],
+    series_group_ids: Sequence[str],
+    *,
+    num_resamples: int = 2000,
+    seed: int = 0,
+) -> BootstrapCI:
+    """Compute 95% CI by resampling whole series_group_ids with replacement."""
+    if len(values) != len(series_group_ids) or not values:
+        raise ValueError("values and series_group_ids must be non-empty and aligned")
+    by_series: dict[str, list[float]] = defaultdict(list)
+    for v, sgid in zip(values, series_group_ids, strict=True):
+        by_series[sgid].append(float(v))
+
+    keys = sorted(by_series.keys())
+    n_series = len(keys)
+    # Pre-aggregate per-series sum & count for fast vectorized resampling
+    sums = np.array([sum(by_series[k]) for k in keys], dtype=np.float64)
+    cnts = np.array([len(by_series[k]) for k in keys], dtype=np.float64)
+    point = float(sums.sum() / cnts.sum())
+
+    if n_series < 2:
+        return BootstrapCI(mean=point, ci_low=point, ci_high=point, n_series=n_series)
+
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, n_series, size=(num_resamples, n_series))
+    boot_means = sums[idx].sum(axis=1) / cnts[idx].sum(axis=1)
+    lo, hi = np.percentile(boot_means, [2.5, 97.5]).tolist()
+    return BootstrapCI(mean=point, ci_low=float(lo), ci_high=float(hi), n_series=n_series)
+
+
+def paired_series_permutation_pvalue(
+    values_a: Sequence[float],
+    values_b: Sequence[float],
+    series_group_ids: Sequence[str],
+    *,
+    num_permutations: int = 2000,
+    seed: int = 0,
+) -> float:
+    """Two-sided paired permutation test over series-level differences (A - B)."""
+    if not (len(values_a) == len(values_b) == len(series_group_ids)) or not values_a:
+        raise ValueError("Aligned non-empty sequences required")
+    by_s: dict[str, list[float]] = defaultdict(list)
+    for a, b, sgid in zip(values_a, values_b, series_group_ids, strict=True):
+        by_s[sgid].append(float(a) - float(b))
+    diffs = np.array([float(np.mean(by_s[k])) for k in sorted(by_s.keys())], dtype=np.float64)
+    obs = abs(float(np.mean(diffs)))
+    if diffs.size < 2 or obs == 0.0:
+        return 1.0
+    rng = np.random.default_rng(seed)
+    signs = rng.choice(np.array([-1.0, 1.0]), size=(num_permutations, diffs.size))
+    null_stats = np.abs(np.mean(signs * diffs[None, :], axis=1))
+    return float((np.sum(null_stats >= obs) + 1.0) / (num_permutations + 1.0))
+
+
+def holm_bonferroni(p_values: Sequence[float], *, alpha: float = 0.05) -> list[tuple[float, bool]]:
+    """Apply Holm-Bonferroni step-down adjustment, returning (adj_p, reject) per hypothesis."""
+    m = len(p_values)
+    if m == 0:
+        return []
+    order = sorted(range(m), key=lambda i: p_values[i])
+    adj = [0.0] * m
+    running_max = 0.0
+    for rank, orig_idx in enumerate(order):
+        val = min(1.0, float(p_values[orig_idx]) * float(m - rank))
+        running_max = max(running_max, val)
+        adj[orig_idx] = running_max
+    return [(p_adj, p_adj <= alpha) for p_adj in adj]
+
+
+# ---------------------------------------------------------------------------
+# Pure-PyTorch Sequence Distances (Soft-DTW & Log-Stabilized Sinkhorn OT)
+# ---------------------------------------------------------------------------
+def _soft_dtw_cost(cost_matrix: torch.Tensor, gamma: float) -> torch.Tensor:
+    """Compute Soft-DTW on a single (M, N) pairwise cost matrix."""
+    m_len, n_len = cost_matrix.shape
+    inf = 1e9
+    r = torch.full((m_len + 1, n_len + 1), inf, dtype=torch.float32, device=cost_matrix.device)
+    r[0, 0] = 0.0
+    c = cost_matrix.float()
+    for i in range(1, m_len + 1):
+        for j in range(1, n_len + 1):
+            r0 = -r[i - 1, j - 1] / gamma
+            r1 = -r[i - 1, j] / gamma
+            r2 = -r[i, j - 1] / gamma
+            rmax = torch.maximum(torch.maximum(r0, r1), r2)
+            softmin = -gamma * (
+                rmax + torch.log(torch.exp(r0 - rmax) + torch.exp(r1 - rmax) + torch.exp(r2 - rmax))
+            )
+            r[i, j] = c[i - 1, j - 1] + softmin
+    return r[m_len, n_len]
+
+
+def soft_dtw_divergence(
+    seq_a: torch.Tensor,
+    seq_b: torch.Tensor,
+    *,
+    gamma: float = 0.1,
+) -> float:
+    """Normalized symmetric Soft-DTW divergence over unit-normalized trajectories (M, D), (N, D)."""
+    ua = torch.nn.functional.normalize(seq_a.detach().float(), dim=-1)
+    ub = torch.nn.functional.normalize(seq_b.detach().float(), dim=-1)
+    c_ab = 1.0 - torch.matmul(ua, ub.T)
+    c_aa = 1.0 - torch.matmul(ua, ua.T)
+    c_bb = 1.0 - torch.matmul(ub, ub.T)
+    d_ab = _soft_dtw_cost(c_ab, gamma)
+    d_aa = _soft_dtw_cost(c_aa, gamma)
+    d_bb = _soft_dtw_cost(c_bb, gamma)
+    norm = float(seq_a.shape[0] + seq_b.shape[0])
+    val = float((d_ab - 0.5 * d_aa - 0.5 * d_bb).item()) / max(norm, 1.0)
+    return max(0.0, val)
+
+
+def sinkhorn_ot_distance(
+    seq_a: torch.Tensor,
+    seq_b: torch.Tensor,
+    *,
+    weights_a: torch.Tensor | None = None,
+    weights_b: torch.Tensor | None = None,
+    eps: float = 0.05,
+    num_iters: int = 30,
+) -> float:
+    """Log-stabilized Sinkhorn Optimal Transport distance in pure PyTorch."""
+    ua = torch.nn.functional.normalize(seq_a.detach().float(), dim=-1)
+    ub = torch.nn.functional.normalize(seq_b.detach().float(), dim=-1)
+    cost = (1.0 - torch.matmul(ua, ub.T)).clamp(min=0.0)  # (M, N)
+    m_len, n_len = cost.shape
+
+    a = (
+        torch.full((m_len,), 1.0 / m_len, device=cost.device)
+        if weights_a is None
+        else weights_a.detach().float().clamp(min=1e-8)
+    )
+    b = (
+        torch.full((n_len,), 1.0 / n_len, device=cost.device)
+        if weights_b is None
+        else weights_b.detach().float().clamp(min=1e-8)
+    )
+    a = a / a.sum()
+    b = b / b.sum()
+
+    log_a = torch.log(a)
+    log_b = torch.log(b)
+    f = torch.zeros_like(log_a)
+    g = torch.zeros_like(log_b)
+    k_log = -cost / eps
+
+    for _ in range(num_iters):
+        f = eps * (log_a - torch.logsumexp(k_log + (g[None, :] / eps), dim=1))
+        g = eps * (log_b - torch.logsumexp(k_log + (f[:, None] / eps), dim=0))
+
+    plan = torch.exp((f[:, None] + g[None, :] - cost) / eps)
+    return float((plan * cost).sum().item())

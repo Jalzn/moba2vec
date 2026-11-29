@@ -1,0 +1,19 @@
+{
+  "max_death_error_s_overall": 0.9335,
+  "missing_raw_files": 0,
+  "num_accepted": 2,
+  "num_input": 2,
+  "num_quarantined": 0,
+  "p99_death_error_s_overall": 0.933498,
+  "paused_matches_accepted": 1,
+  "profile": "sample",
+  "schema_version": 1,
+  "shards": [
+    {
+      "num_frames": 5833,
+      "num_matches": 2,
+      "shard_id": 0
+    }
+  ],
+  "total_frames": 5833
+}

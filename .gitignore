@@ -1,0 +1,29 @@
+# Python & tooling
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+dist/
+build/
+
+# Large data, shards, checkpoints, and embeddings stay in MOBA2VEC_STORAGE_ROOT
+*.jsonl
+*.jsonl.zst
+*.zst
+*.npy
+*.npz
+*.safetensors
+*.pt
+*.pth
+*.tar
+*.zip
+storage/
+
+# OS / editor
+.DS_Store
+*.swp
+.vscode/
+.idea/

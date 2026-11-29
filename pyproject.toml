@@ -1,0 +1,75 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "moba2vec"
+version = "0.1.0"
+description = "Hierarchical self-supervised spatiotemporal representation learning for professional Dota 2 replays"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "torch>=2.5",
+    "numpy>=2.0",
+    "safetensors>=0.4",
+    "zstandard>=0.23",
+    "orjson>=3.10",
+    "scipy>=1.14",
+    "scikit-learn>=1.5",
+    "lightgbm>=4.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "basedpyright>=1.22",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/moba2vec"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# ANN enforces type annotations on every function in the package and scripts.
+select = ["E", "F", "I", "B", "UP", "ANN"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+files = ["src/moba2vec", "scripts"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["lightgbm.*", "sklearn.*", "scipy.*", "safetensors.*", "zstandard.*"]
+ignore_missing_imports = true
+
+[tool.basedpyright]
+include = ["src", "scripts"]
+ignore = ["tests"]
+extraPaths = ["src"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+# Practical exclusions for ML libraries with incomplete stubs; user code stays
+# strictly typed together with ruff ANN and mypy.
+reportMissingTypeStubs = false
+reportAny = false
+reportUnusedCallResult = false
+reportImplicitStringConcatenation = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

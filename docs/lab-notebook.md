@@ -1,0 +1,101 @@
+# Lab Notebook
+
+Append-only chronological record of experiments. Quantitative tables live in `paper/tables/` (generated from `results/` by `scripts/report.py`). Never transcribe tables by hand here.
+
+---
+
+## 2026-11-29 — Block 0: Repository Scaffold & Initial Data Transfer
+
+- **Stage / Target:** Pre-Stage 0 Setup (`AGENTS.md`, `docs/proposal.md`, `docs/decisions.md`, `paper/outline.md`)
+- **Action:**
+  - Created clean `moba2vec` repository structure following `fedvlm-safety` research engineering standards.
+  - Transferred initial metadata (`README.md`, `matches.csv`, `dataset-metadata.json`) and 2 sample `.jsonl.zst` matches (`8606079789`, `8606114206`) to `infinity-h100-1:~/moba2vec-storage/` (706 GB free) and mirrored lightweight copy to local `~/moba2vec-storage/`.
+  - Audited `matches.csv` (15,019 matches, `2025-12-15` to `2026-08-10`, exact `7.40 -> 7.41` cutoff at `2026-03-24 07:10:53 UTC`) and froze Decisions `D1..D7` (7.40-only development protocol, sharded `.npy` memmap storage, pure-PyTorch dependencies, Stage 1.5 fast-fail gate).
+- **Next:** Block 1 — `config.py`, `determinism.py`, `schema.py`, `splits.py`, and `scripts/prepare_splits.py` to audit league taxonomy and freeze `splits_manifest.json` with 0% leakage unit tests.
+
+---
+
+## 2026-11-29 — Block 1: Core Contracts, Feature Schema & Frozen Zero-Leakage Splits
+
+- **Stage / Target:** Stage 0 Pre-Gate (`paper/outline.md` — Table 0)
+- **Modules:** `src/moba2vec/{config,determinism,schema,splits}.py`, `scripts/prepare_splits.py`, `tests/test_block1.py`.
+- **Artifacts:**
+  - `~/moba2vec-storage/splits/splits_manifest.json` (synced to `infinity-h100-1`), SHA-256 `f13c465f63d563b7ade78d6257469a610f0cdb53f64fc02031d70ee96dfcc91a`.
+  - `results/stage0/splits_audit/summary.json`.
+- **Audit Summary (0% match/series leakage verified across all splits):**
+  - Corpus (15,019): `tier1_lan=1,379`, `tier2_pro=2,946` (`core_pro=4,325`), `open_national_qualifier=621`, `excluded=10,073`.
+  - `split_b_cross_patch` (`core_pro`): `train=1,768` (7.40), `val=434` (7.40, gap 48.35 h), `test=2,004` (7.41, gap 61.84 h, locked).
+  - `split_a_chronological` (`core_pro`): `train=3,242`, `val=576` (gap 63.10 h), `test=435` (gap 59.32 h, locked; filters out 246 `Road to ENC 2026` matches from `A_test`).
+  - `split_c2_qual_to_lan`: `train=1,414`, `val=673`, `test=657`. `dev_v1`: `30 train / 10 val`.
+- **Checks:** `scripts/check.sh` passed with **0 errors, 0 warnings** (`ruff`, `mypy`, `basedpyright --warnings`, 9/9 CPU unit tests).
+- **Next:** Block 2 — `clock_align.py` (two-clock PAVA pause alignment), `etl.py` (`.jsonl.zst` -> sharded `float16` `.npy` memmap), `scripts/prepare_data.py`, and `tests/test_block2.py`.
+
+---
+
+## 2026-11-29 — Block 2: Two-Clock PAVA Pause Alignment & Sharded `.npy` Memmap ETL
+
+- **Stage / Target:** Stage 0 Pre-Gate (`paper/outline.md` — Table 0)
+- **Modules:** `src/moba2vec/{clock_align,etl}.py`, `scripts/prepare_data.py`, `tests/test_block2.py`.
+- **Real-Replay Validation (`results/stage0/sample_etl_audit/summary.json`):**
+  - Ran `scripts/prepare_data.py --profile sample --workers 2` on 2 real replays (`8606079789` with a real 122.27 s pause + `8606114206`): **2/2 accepted (0 quarantined)**, `5,833` 1 Hz `float16` frames written to sharded `.npy` memmap, `max_death_err = 0.9335 s <= 1.0 s`, 0 NaNs/Infs.
+  - Confirmed `chatevent` carries both demo-tick (`t`) and game-clock (`pb.time`), enabling exact millisecond pause step estimation refined via PAVA and audited independently against `st.Deaths` vs. `DOTA_COMBATLOG_DEATH` (with nearest-match handling Aegis resurrections).
+  - Confirmed per-team min-cost assignment (`linear_sum_assignment` on `LastHitCount`, `Deaths`, `maxhp`) maps 10/10 combat-log hero names to `pid 0..9` without a static hero table.
+- **Checks:** `scripts/check.sh` passed with **0 errors, 0 warnings** (14/14 CPU unit tests in 0.63 s).
+- **Next:** Block 3 — `archetypes.py` (frozen deterministic extractor for the 6 B1 tactical archetypes + neutral distractors + B4 online targets), `dataset.py` (memmap window sampler, $n_s=4$ per match, $\mathcal{T}_{180}$, augmentations, B1 Event-Tag-Masked, B2 perturbations), and `tests/test_block3.py`.
+
+---
+
+## 2026-11-29 — Block 3: Frozen B1 Archetypes, B4 Causal Targets & Fork-Safe Memmap Dataset
+
+- **Stage / Target:** Stage 0 Pre-Gate (`paper/outline.md` — Table 0, D5, D6)
+- **Modules:** `src/moba2vec/{archetypes,dataset}.py`, `tests/test_block3.py`.
+- **Real-Shard Validation (`~/moba2vec-storage/shards/sample/`):**
+  - `8606079789` (Radiant win): all 6 B1 archetypes detected (`neutral=106`, `smoke_gank=23`, `high_ground_siege=21`, `early_laning_dive=16`, `major_teamfight=11`, `roshan_contest=9`, `split_push_trade=3`); B4a `8` marks, B4b `90` samples (Radiant towers `17`, rax `5`, Roshan `4`, multikills `31`), B4c `20` fights (`60` samples).
+  - `8606114206` (Dire win): `neutral=122`, `high_ground_siege=33`, `early_laning_dive=14`, `smoke_gank=13`, `roshan_contest=4`, `major_teamfight=3`; B4b `90` samples (Dire towers `15`, rax `2`, Roshan `2`, multikills `20`), B4c `12` fights (`36` samples).
+- **Checks:** `scripts/check.sh` passed with **0 errors, 0 warnings** (17/17 CPU unit tests in 0.60 s).
+- **Next:** Block 4 — `model.py` (Level 0 $S_5 \times S_5$ Relational Graph/Set Transformer + Level 1 RoPE Temporal Transformer + Level 2 Match Transformer + ST-JEPA Predictors), `losses.py` (ST-JEPA + InfoNCE with in-match hard negatives & false-negative masking + VICReg), and `tests/test_block4.py` (exact $S_5 \times S_5 < 10^{-5}$, $\mathcal{T}_{180}$ $\pm$ equivariance, strict causality `0.0`, 1-batch overfit).
+
+---
+
+## 2026-11-29 — Block 4: Hierarchical MOBA2Vec Architecture & Hybrid SSL Losses
+
+- **Stage / Target:** Stage 0 Pre-Gate (`paper/outline.md` — Table 0, Figure 1)
+- **Modules:** `src/moba2vec/{model,losses}.py`, `tests/test_block4.py`.
+- **Mathematical Guarantees Verified in CI:**
+  - **Exact $S_5 \times S_5$ Permutation Invariance (`< 1e-5` in `fp32`):** team-relative canonicalization + edge-biased hero-hero attention + Dual-Team PMA.
+  - **Exact $\mathbb{Z}_2$ ($\mathcal{T}_{180}$) Equivariance (`< 1e-5` in `fp32`):** $\mathbf{f}_t^{\text{sym}}(\mathcal{T}_{\text{swap}}(X)) \equiv +\mathbf{f}_t^{\text{sym}}(X)$ and $\mathbf{f}_t^{\text{diff}}(\mathcal{T}_{\text{swap}}(X)) \equiv -\mathbf{f}_t^{\text{diff}}(X)$ by algebraic construction.
+  - **Strict Online Causality (`== 0.0`):** left-only ConvStem + causal SDPA in Level 1 guarantees zero future leakage.
+  - **Hybrid SSL (`ST-JEPA + Tactical InfoNCE + VICReg`):** 100% of trainable parameters receive finite gradients, EMA target updates without grad, `.safetensors` save/load is bitwise identical.
+- **Checks:** `scripts/check.sh` passed with **0 errors, 0 warnings** (23/23 CPU unit tests in 0.79 s).
+- **Next:** Block 5 — `metrics.py` (Recall@K/mAP/MRR/NDCG, ECE, RankMe, Alignment/Uniformity, Linear CKA, Cluster Bootstrap by `series_group_id`, Holm-Bonferroni, pure-PyTorch Soft-DTW & Sinkhorn OT), `retrieval.py` (B1 Dual-Mode, B2, B3), `probes.py` (B4a/b/c + B5), `scripts/stage0_gate.py` (`--mode cpu` and `--mode gpu`), and `tests/test_block5.py`.
+
+---
+
+## 2026-11-29 — Block 5: Metrics, Benchmarks (B1–B5) & Stage 0 CPU Gate Passed
+
+- **Stage / Target:** Stage 0 Gate (`paper/outline.md` — Table 0)
+- **Modules:** `src/moba2vec/{metrics,retrieval,probes}.py`, `scripts/stage0_gate.py`, `tests/test_block5.py`.
+- **Stage 0 CPU Gate Result (`results/stage0/gate_cpu/summary.json`, `passed=True`, 10/10 checks):**
+  - Real `splits_manifest.json` (15,019 matches): 0% leakage verified.
+  - Real `shards/sample/` (2 replays incl. 122.27 s pause): 0 NaNs/Infs, coords in `[-1, 1]^2`, Event-Tag-Masked channels strictly zero.
+  - Exact $S_5 \times S_5$ invariance: `max_abs_diff = 4.43e-6`; exact $\mathcal{T}_{180}$ equivariance: `sym = 7.15e-7`, `diff = 9.48e-6`; strict online causality: `0.0`.
+  - 10-step 1-batch overfit: loss `2.832 -> 1.176`, `RankMe = 1.67`, `.safetensors` bitwise round-trip exact; `MOBA2VecStage1` Base params = `12.89M`.
+- **Checks:** `scripts/check.sh` passed with **0 errors, 0 warnings** (30/30 CPU unit tests in 1.44 s).
+- **Next:** Block 6 — `baselines_tabular.py` (Confounders: Draft-Only, Economy-Only, Duration+Score; LightGBM 1 Hz & 1/60 Hz), `baselines_neural.py` (Flat Non-Hierarchical ST-MAE ~24M), `train.py` (Stage 1 SSL training loop + embedding extraction), `scripts/run_experiment.py`, `scripts/report.py` (auto-generated Markdown/LaTeX tables), Stage 1A/1.5 TOML configs, and `tests/test_block6.py`.
+
+---
+
+## 2026-11-29 — Block 6: Stage 1A Baselines, Stage 1 SSL Trainer, Runner & Table Reporter
+
+- **Stage / Target:** Stage 1A & Stage 1.5 Code Readiness (`paper/outline.md` — Tables 1 & 2)
+- **Modules & Scripts:**
+  - `src/moba2vec/baselines_tabular.py` (Draft-Only, Economy-Only, Duration+Score confounders; 267d window tabular aggregator; StandardScaler+PCA retrieval; LightGBM binary & B4b VAEP baselines).
+  - `src/moba2vec/baselines_neural.py` (`FlatSTMAE`: flat non-hierarchical RoPE ST-MAE baseline with MSE masked reconstruction and strict causal mode).
+  - `src/moba2vec/train.py` (`Stage1TrainConfig`, `train_moba2vec_stage1` with EMA target + ST-JEPA/InfoNCE/VICReg + `bf16` autocast + `val_rankme`/`val_alignment`/`val_uniformity`, `train_flat_stmae`, `extract_window_embeddings`, immutable `.safetensors` checkpoint I/O).
+  - `scripts/run_experiment.py` (unified TOML runner with chronological series-level probe tuning split, locked-test & Patch 7.41 guards, mandatory B1 Dual-Mode evaluation, B4a/b/c causal evaluation, and immutable `results/` output).
+  - `scripts/report.py` (auto-generates `paper/tables/stage1_b1.{md,tex}` with Full-Stream and Event-Tag-Masked columns side by side, plus `stage1_b4.{md,tex}`).
+  - `configs/{stage1a_confounders,stage1a_lgbm_1hz,stage1a_lgbm_60s,stage1a_flat_stmae,stage15_moba2vec_mvp}.toml` (all strictly locked to `split_b_cross_patch`, `val`, `pro_740`, `stage = 1`).
+  - `tests/test_block6.py`.
+- **Engineering Note:** Setting LightGBM default `n_jobs=1` prevented a macOS Apple Silicon `libomp` thread deadlock when LightGBM ran in the same process after PyTorch initialization, and ensures exact deterministic tree summation.
+- **Checks:** `scripts/check.sh` passed with **0 errors, 0 warnings** (`ruff format`, `ruff check`, `mypy`, `basedpyright --warnings`, 35/35 CPU unit tests in 3.09 s).
+- **Next:** Sync repo to `infinity-h100-1`, download Patch `7.40` pro replays (`pro_740`), run `scripts/prepare_data.py --profile pro_740` + `scripts/stage0_gate.py --mode gpu`, and launch Stage 1A + Stage 1.5!

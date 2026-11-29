@@ -1,0 +1,45 @@
+{
+  "checks": {
+    "coords_in_bounds": true,
+    "event_tag_mask_zeros": true,
+    "finite_tensors": true,
+    "overfit_loss_decreased": true,
+    "rankme_non_collapsed": true,
+    "s5_invariance_ok": true,
+    "safetensors_roundtrip_exact": true,
+    "splits_zero_leakage": true,
+    "strict_causality_ok": true,
+    "t180_equivariance_ok": true
+  },
+  "etl_audit": {
+    "max_death_error_s_overall": 0.9335,
+    "num_accepted": 2,
+    "num_input": 2,
+    "num_quarantined": 0,
+    "p99_death_error_s_overall": 0.933498,
+    "paused_matches_accepted": 1,
+    "schema_version": 1,
+    "shards": [
+      {
+        "num_frames": 5833,
+        "num_matches": 2,
+        "shard_id": 0
+      }
+    ],
+    "total_frames": 5833
+  },
+  "metrics": {
+    "base_model_params": 12890016,
+    "causality_max_abs_diff": 0.0,
+    "overfit_loss_end": 1.17648184299469,
+    "overfit_loss_start": 2.832256317138672,
+    "overfit_rankme": 1.669743299484253,
+    "s5_max_abs_diff": 4.425644874572754e-06,
+    "t180_diff_max_abs_sum": 9.47713851928711e-06,
+    "t180_sym_max_abs_diff": 7.152557373046875e-07
+  },
+  "mode": "cpu",
+  "passed": true,
+  "profile": "sample",
+  "splits_manifest_sha256": "f13c465f63d563b7ade78d6257469a610f0cdb53f64fc02031d70ee96dfcc91a"
+}

@@ -1,0 +1,97 @@
+{
+  "c1_excluded_counts": {
+    "dev_train_excluded": 3227,
+    "full_train_excluded": 8318
+  },
+  "corpus_summary": {
+    "by_league_tier": {
+      "excluded": 10073,
+      "open_national_qualifier": 621,
+      "tier1_lan": 1379,
+      "tier2_pro": 2946
+    },
+    "by_patch": {
+      "7.40": 7821,
+      "7.41": 7198
+    },
+    "total_matches": 15019
+  },
+  "cross_patch_series_dropped": [
+    "series_1054558",
+    "series_1057319",
+    "series_1067305",
+    "series_1075017",
+    "series_1075557",
+    "series_1078440"
+  ],
+  "dev_v1_counts": {
+    "train": 30,
+    "val": 10
+  },
+  "embargo_hours": 48,
+  "patch_741_start_utc": "2026-03-24 07:10:53",
+  "source_csv_sha256": "fcd10cd562a00774461a1c9def9898cc5c04471da20d2e66e7cddbd363db453e",
+  "splits_audit": {
+    "split_a_chronological": {
+      "core_pro_counts": {
+        "test": 435,
+        "train": 3242,
+        "val": 576
+      },
+      "counts": {
+        "test": 681,
+        "train": 3596,
+        "val": 590
+      },
+      "gap_train_val_hours": 63.1,
+      "gap_val_test_hours": 59.32,
+      "series_counts": {
+        "test": 319,
+        "train": 2168,
+        "val": 357
+      },
+      "zero_leakage_verified": true
+    },
+    "split_b_cross_patch": {
+      "core_pro_counts": {
+        "test": 2004,
+        "train": 1768,
+        "val": 434
+      },
+      "counts": {
+        "test": 2303,
+        "train": 1960,
+        "val": 537
+      },
+      "gap_train_val_hours": 48.35,
+      "gap_val_test_hours": 61.84,
+      "series_counts": {
+        "test": 1222,
+        "train": 1290,
+        "val": 288
+      },
+      "zero_leakage_verified": true
+    },
+    "split_c2_qual_to_lan": {
+      "core_pro_counts": {
+        "test": 657,
+        "train": 1414,
+        "val": 673
+      },
+      "counts": {
+        "test": 657,
+        "train": 1414,
+        "val": 673
+      },
+      "gap_train_val_hours": null,
+      "gap_val_test_hours": null,
+      "series_counts": {
+        "test": 324,
+        "train": 906,
+        "val": 330
+      },
+      "zero_leakage_verified": true
+    }
+  },
+  "splits_manifest_sha256": "f13c465f63d563b7ade78d6257469a610f0cdb53f64fc02031d70ee96dfcc91a"
+}

@@ -1,0 +1,25 @@
+[experiment]
+arm = "confounders"
+stage = 1
+stage_dir = "stage1a"
+run_name = "confounders_seed0"
+seed = 0
+
+[data]
+shard_profile = "pro_740"
+split_name = "split_b_cross_patch"
+eval_partition = "val"
+core_pro_only = true
+window_s = 30
+stride_s = 15
+modality = "full"
+drop_networth = false
+temporal_step_s = 1
+
+[eval]
+b4b_step_s = 30
+b1_distractor_ratio = 5
+bootstrap_resamples = 2000
+label_fractions = [1.0, 0.1]
+batch_size = 128
+num_workers = 0
