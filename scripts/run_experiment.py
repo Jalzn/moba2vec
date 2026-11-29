@@ -16,6 +16,7 @@ from typing import cast
 import numpy as np
 import torch
 from numpy.typing import NDArray
+from sklearn.preprocessing import StandardScaler
 
 from moba2vec.archetypes import (
     ArchetypeWindow,
@@ -451,6 +452,7 @@ def run_experiment_from_config(
     label_fractions = _as_float_list(eval_cfg.get("label_fractions"), [1.0, 0.1])
     eval_batch_size = _as_int(eval_cfg.get("batch_size"), 128)
     eval_num_workers = _as_int(eval_cfg.get("num_workers"), 0)
+    b1_eval_standardized = _as_bool(eval_cfg.get("b1_eval_standardized"), False)
 
     out_dir = create_output_dir(res_root / stage_dir / run_name)
     ckpt_dir = storage.checkpoints_dir / stage_dir / run_name
@@ -763,6 +765,9 @@ def run_experiment_from_config(
             warmup_epochs=_as_int(train_raw.get("warmup_epochs"), 2),
             grad_clip=_as_float(train_raw.get("grad_clip"), 1.0),
             mask_ratio=_as_float(train_raw.get("mask_ratio"), 0.45),
+            suffix_prob=_as_float(train_raw.get("suffix_prob"), 0.30),
+            causal_prob=_as_float(train_raw.get("causal_prob"), 0.0),
+            unmasked_contrastive=_as_bool(train_raw.get("unmasked_contrastive"), False),
             ema_momentum_start=_as_float(train_raw.get("ema_momentum_start"), 0.996),
             ema_momentum_end=_as_float(train_raw.get("ema_momentum_end"), 0.9995),
             lambda_jepa=_as_float(train_raw.get("lambda_jepa"), 1.0),
@@ -770,6 +775,10 @@ def run_experiment_from_config(
             lambda_vc=_as_float(train_raw.get("lambda_vc"), 0.1),
             temperature=_as_float(train_raw.get("temperature"), 0.07),
             false_neg_gap_s=_as_int(train_raw.get("false_neg_gap_s"), 60),
+            temporal_jitter_s=_as_int(train_raw.get("temporal_jitter_s"), 3),
+            spatial_sigma=_as_float(train_raw.get("spatial_sigma"), 0.015),
+            map_drop_p=_as_float(train_raw.get("map_drop_p"), 0.15),
+            event_drop_p=_as_float(train_raw.get("event_drop_p"), 0.15),
             enable_t_swap=_as_bool(train_raw.get("enable_t_swap"), True),
             modality=modality,
             drop_networth=drop_networth,
@@ -879,6 +888,34 @@ def run_experiment_from_config(
         summary["b1_retrieval"] = evaluate_b1_dual_mode(
             z_b1_full, z_b1_mask, b1_ev, bootstrap_resamples=bootstrap_resamples, seed=seed
         )
+        if b1_eval_standardized and b1_tr_items:
+            # Fit StandardScaler strictly on train B1 windows (zero leakage from val/test)
+            z_b1_tr = extract_window_embeddings(
+                neural_model,
+                store,
+                b1_tr_items,
+                window_s=window_s,
+                batch_size=eval_batch_size,
+                device=device,
+                causal=False,
+                modality=modality,
+                drop_networth=drop_networth,
+                event_tag_masked=False,
+                temporal_step_s=temporal_step_s,
+                num_workers=eval_num_workers,
+                use_amp_bf16=t_cfg.use_amp_bf16,
+            )
+            scaler = StandardScaler()
+            scaler.fit(z_b1_tr.astype(np.float64))
+            z_full_std = np.asarray(
+                scaler.transform(z_b1_full.astype(np.float64)), dtype=np.float32
+            )
+            z_mask_std = np.asarray(
+                scaler.transform(z_b1_mask.astype(np.float64)), dtype=np.float32
+            )
+            summary["b1_retrieval_standardized"] = evaluate_b1_dual_mode(
+                z_full_std, z_mask_std, b1_ev, bootstrap_resamples=bootstrap_resamples, seed=seed
+            )
 
         # Benchmark 4a/b/c (strictly causal)
         def _ext_causal(items: Sequence[tuple[int, int]]) -> NDArray[np.float32]:

@@ -294,6 +294,8 @@ class TestBlock6(unittest.TestCase):
                 window_s=10,
                 lr=1e-3,
                 warmup_epochs=0,
+                causal_prob=0.5,
+                unmasked_contrastive=True,
                 use_amp_bf16=False,
                 seed=1,
             )
@@ -442,6 +444,7 @@ batch_size = 16
             "configs/stage1a_lgbm_60s.toml",
             "configs/stage1a_flat_stmae.toml",
             "configs/stage15_moba2vec_mvp.toml",
+            "configs/stage15b_moba2vec_v2.toml",
         ]
         for rel in cfg_files:
             cfg = load_toml(REPO_ROOT / rel)

@@ -51,6 +51,9 @@ class Stage1TrainConfig:
     warmup_epochs: int = 2
     grad_clip: float = 1.0
     mask_ratio: float = 0.45
+    suffix_prob: float = 0.30
+    causal_prob: float = 0.0
+    unmasked_contrastive: bool = False
     ema_momentum_start: float = 0.996
     ema_momentum_end: float = 0.9995
     lambda_jepa: float = 1.0
@@ -58,6 +61,10 @@ class Stage1TrainConfig:
     lambda_vc: float = 0.1
     temperature: float = 0.07
     false_neg_gap_s: int = 60
+    temporal_jitter_s: int = 3
+    spatial_sigma: float = 0.015
+    map_drop_p: float = 0.15
+    event_drop_p: float = 0.15
     enable_t_swap: bool = True
     modality: ModalityMode = "full"
     drop_networth: bool = False
@@ -178,9 +185,18 @@ def _eval_stage1_diagnostics(
 
         with _autocast_ctx(device, cfg.use_amp_bf16):
             mask = sample_contiguous_block_mask(
-                h1.shape[0], h1.shape[1], mask_ratio=cfg.mask_ratio, device=device
+                h1.shape[0],
+                h1.shape[1],
+                mask_ratio=cfg.mask_ratio,
+                suffix_prob=cfg.suffix_prob,
+                device=device,
             )
-            z1, _, seq_ctx = online(h1, m1, mk1, e1, g1, visible_mask=~mask, hero_ids=h_ids)
+            f1 = online.encode_frames(h1, m1, mk1, e1, g1, hero_ids=h_ids)
+            if cfg.unmasked_contrastive:
+                z1, _ = online.segment_encoder(f1, causal=False)
+                _, seq_ctx = online.segment_encoder(f1, causal=False, visible_mask=~mask)
+            else:
+                z1, seq_ctx = online.segment_encoder(f1, causal=False, visible_mask=~mask)
             z2, _, _ = online(h2, m2, mk2, e2, g2, hero_ids=h_ids)
             _, _, seq_tgt = target(h1, m1, mk1, e1, g1, hero_ids=h_ids)
             pred_seq = online.jepa_predictor(seq_ctx, mask)
@@ -231,6 +247,10 @@ def train_moba2vec_stage1(
         train_match_ids,
         window_s=cfg.window_s,
         segments_per_match=cfg.segments_per_match,
+        temporal_jitter_s=cfg.temporal_jitter_s,
+        spatial_sigma=cfg.spatial_sigma,
+        map_drop_p=cfg.map_drop_p,
+        event_drop_p=cfg.event_drop_p,
         enable_t_swap=cfg.enable_t_swap,
         modality=cfg.modality,
         drop_networth=cfg.drop_networth,
@@ -242,6 +262,10 @@ def train_moba2vec_stage1(
         val_match_ids,
         window_s=cfg.window_s,
         segments_per_match=cfg.segments_per_match,
+        temporal_jitter_s=cfg.temporal_jitter_s,
+        spatial_sigma=cfg.spatial_sigma,
+        map_drop_p=cfg.map_drop_p,
+        event_drop_p=cfg.event_drop_p,
         enable_t_swap=False,
         modality=cfg.modality,
         drop_networth=cfg.drop_networth,
@@ -310,12 +334,23 @@ def train_moba2vec_stage1(
             )
 
             optimizer.zero_grad(set_to_none=True)
+            use_causal_v2 = bool(cfg.causal_prob > 0.0 and torch.rand(1).item() < cfg.causal_prob)
             with _autocast_ctx(device, cfg.use_amp_bf16):
                 mask = sample_contiguous_block_mask(
-                    h1.shape[0], h1.shape[1], mask_ratio=cfg.mask_ratio, device=device
+                    h1.shape[0],
+                    h1.shape[1],
+                    mask_ratio=cfg.mask_ratio,
+                    suffix_prob=cfg.suffix_prob,
+                    device=device,
                 )
-                z1, q1, seq_ctx = model(h1, m1, mk1, e1, g1, visible_mask=~mask, hero_ids=h_ids)
-                z2, q2, _ = model(h2, m2, mk2, e2, g2, hero_ids=h_ids)
+                if cfg.unmasked_contrastive or cfg.causal_prob > 0.0:
+                    f1 = model.encode_frames(h1, m1, mk1, e1, g1, hero_ids=h_ids)
+                    z1, _ = model.segment_encoder(f1, causal=False)
+                    q1 = model.proj_head(z1)
+                    _, seq_ctx = model.segment_encoder(f1, causal=False, visible_mask=~mask)
+                else:
+                    z1, q1, seq_ctx = model(h1, m1, mk1, e1, g1, visible_mask=~mask, hero_ids=h_ids)
+                z2, q2, _ = model(h2, m2, mk2, e2, g2, causal=use_causal_v2, hero_ids=h_ids)
 
                 with torch.no_grad():
                     _, _, seq_tgt = target(h1, m1, mk1, e1, g1, hero_ids=h_ids)
@@ -397,6 +432,10 @@ def train_flat_stmae(
         train_match_ids,
         window_s=cfg.window_s,
         segments_per_match=cfg.segments_per_match,
+        temporal_jitter_s=cfg.temporal_jitter_s,
+        spatial_sigma=cfg.spatial_sigma,
+        map_drop_p=cfg.map_drop_p,
+        event_drop_p=cfg.event_drop_p,
         enable_t_swap=cfg.enable_t_swap,
         modality=cfg.modality,
         drop_networth=cfg.drop_networth,
@@ -408,6 +447,10 @@ def train_flat_stmae(
         val_match_ids,
         window_s=cfg.window_s,
         segments_per_match=cfg.segments_per_match,
+        temporal_jitter_s=cfg.temporal_jitter_s,
+        spatial_sigma=cfg.spatial_sigma,
+        map_drop_p=cfg.map_drop_p,
+        event_drop_p=cfg.event_drop_p,
         enable_t_swap=False,
         modality=cfg.modality,
         drop_networth=cfg.drop_networth,

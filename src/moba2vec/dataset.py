@@ -361,6 +361,9 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
         window_s: int = DEFAULT_WINDOW_S,
         segments_per_match: int = 4,
         temporal_jitter_s: int = 3,
+        spatial_sigma: float = 0.015,
+        map_drop_p: float = 0.15,
+        event_drop_p: float = 0.15,
         enable_t_swap: bool = True,
         modality: ModalityMode = "full",
         drop_networth: bool = False,
@@ -372,6 +375,9 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
         self.window_s = window_s
         self.segments_per_match = segments_per_match
         self.temporal_jitter_s = temporal_jitter_s
+        self.spatial_sigma = spatial_sigma
+        self.map_drop_p = map_drop_p
+        self.event_drop_p = event_drop_p
         self.enable_t_swap = enable_t_swap
         self.modality: ModalityMode = modality
         self.drop_networth = drop_networth
@@ -427,8 +433,30 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
             )
             # Paired T_swap preserves directional signal while removing Radiant/Dire bias
             do_swap = self.enable_t_swap and bool(rng.random() < 0.5)
-            v1_list.append(_to_tensor_dict(augment_ssl_window(w1, rng, do_t_swap=do_swap)))
-            v2_list.append(_to_tensor_dict(augment_ssl_window(w2, rng, do_t_swap=do_swap)))
+            v1_list.append(
+                _to_tensor_dict(
+                    augment_ssl_window(
+                        w1,
+                        rng,
+                        spatial_sigma=self.spatial_sigma,
+                        map_drop_p=self.map_drop_p,
+                        event_drop_p=self.event_drop_p,
+                        do_t_swap=do_swap,
+                    )
+                )
+            )
+            v2_list.append(
+                _to_tensor_dict(
+                    augment_ssl_window(
+                        w2,
+                        rng,
+                        spatial_sigma=self.spatial_sigma,
+                        map_drop_p=self.map_drop_p,
+                        event_drop_p=self.event_drop_p,
+                        do_t_swap=do_swap,
+                    )
+                )
+            )
 
         return {
             "match_id": torch.full((self.segments_per_match,), mid, dtype=torch.int64),
