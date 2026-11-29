@@ -160,3 +160,22 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
   1. Keep `lambda_vc = 0.05` (no white-noise distortion).
   2. Add a lightweight **Masked State & Dynamics Reconstruction head** (`L_recon` over masked frames' hero/global/map summaries) alongside ST-JEPA so the `S_5 x S_5` `FrameEncoder` preserves fine 1 Hz tactical dynamics (building dmg, hero health/positions, waves, spells).
   3. Add **Macro-Shortcut Dropout** on the contrastive views (randomly zeroing/jittering `log_game_time`, `diff_net_worth`, `diff_total_xp` in `InfoNCE` views) so InfoNCE must match **tactical geometry**, not match clock/gold.
+
+---
+
+## 2026-11-29 — Stage 1.5c Gate Passed (`moba2vec_v3_seed0`): `L_recon` + Macro-Shortcut Dropout + Dual-Mode Causal
+
+- **Stage / Target:** Stage 1.5c Fast-Fail Gate PASSED (`results/stage15c/moba2vec_v3_seed0/`)
+- **Changes vs MVP (`moba2vec_mvp_seed0`):**
+  - Restored gentle `lambda_vc = 0.05` (eliminating `v2`'s white-noise distortion).
+  - Added $S_5 \times S_5$-invariant masked state & dynamics reconstruction head (`use_state_recon = true`, `157d`, `lambda_recon = 1.0`).
+  - Added Macro-Shortcut Dropout (`macro_dropout_p = 0.75`) on contrastive views to block the match-clock/gold shortcut.
+  - Enabled Dual-Mode causal/bidirectional alignment (`causal_prob = 0.35`, `suffix_prob = 0.50`, `unmasked_contrastive = true`, 35 epochs).
+- **Results (`split_b_cross_patch`, `val`, 100% Patch `7.40`, frozen linear probes — every single metric improved over MVP and FlatSTMAE):**
+  - **B1 Full:** `R@5 = 0.768` (+7.1 pp vs MVP `0.697`, +15.0 pp vs FlatSTMAE `0.618`), `NDCG@10 = 0.278` (+4.8 pp), `mAP = 0.132` (+2.4 pp).
+  - **B1 Event-Tag-Masked:** `R@5 = 0.706` (+5.0 pp vs MVP `0.656`, +10.9 pp vs FlatSTMAE `0.597`), `NDCG@10 = 0.245` (+3.4 pp), `mAP = 0.119` (+1.4 pp).
+  - **B4a WinProb (100% / 10%):** `NLL = 0.472 / 0.504` (beats supervised `lgbm_1hz` 10% NLL `0.642` by **-0.138** and halves ECE `0.067 vs 0.136`!), `AUROC = 0.851 / 0.840`.
+  - **B4b VAEP (100% / 10%):** `AUPRC = 0.461 / 0.406` (+4.8 pp / +9.1 pp vs FlatSTMAE; +14.7 pp vs `lgbm_60s`), `dNW_RMSE 10% = 0.344` (ties supervised `lgbm_1hz`!).
+  - **B4c Teamfight Outcome (#1 overall across all horizons):** `k=0s: 0.712`, `k=3s: 0.735`, `k=5s: 0.750` (beats supervised `lgbm_1hz` `0.699 / 0.717 / 0.732` by up to **+1.8 pp**!).
+  - **Latent Health:** `val_rankme = 150.6`, smooth monotonic decrease across all 4 losses (`jepa=0.0136`, `nce=0.0150`, `recon=0.0102`, `vc=0.7932`).
+- **Decision:** Freeze `MOBA2Vec v3` architecture & objective as primary Stage 1 backbone; proceed to Stage 2 (Level-2 `MatchEncoder`, B2, B3a/B3b + CKA, B5a), core ablations, multi-seed, and final locked Stage 4 Patch `7.41` confirmation.

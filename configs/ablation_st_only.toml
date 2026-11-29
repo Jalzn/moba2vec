@@ -1,0 +1,69 @@
+[experiment]
+arm = "moba2vec_stage1"
+stage = 1
+stage_dir = "stage2_ablations"
+run_name = "ablation_st_only_seed0"
+seed = 0
+
+[data]
+shard_profile = "pro_740"
+split_name = "split_b_cross_patch"
+eval_partition = "val"
+core_pro_only = true
+window_s = 30
+stride_s = 15
+modality = "st_only"
+drop_networth = false
+temporal_step_s = 1
+
+[model]
+preset = "base"
+d_frame = 256
+l0_layers = 3
+l0_heads = 8
+d_seg = 384
+l1_layers = 4
+l1_heads = 8
+predictor_layers = 2
+proj_dim = 256
+dropout = 0.0
+hero_aware = false
+use_state_recon = true
+
+[train]
+epochs = 35
+batch_matches = 32
+segments_per_match = 4
+lr = 3e-4
+weight_decay = 0.05
+warmup_epochs = 2
+grad_clip = 1.0
+mask_ratio = 0.45
+suffix_prob = 0.50
+causal_prob = 0.35
+unmasked_contrastive = true
+ema_momentum_start = 0.996
+ema_momentum_end = 0.9995
+lambda_jepa = 1.0
+lambda_nce = 0.5
+lambda_vc = 0.05
+lambda_recon = 1.0
+temperature = 0.10
+false_neg_gap_s = 60
+temporal_jitter_s = 5
+spatial_sigma = 0.025
+map_drop_p = 0.25
+event_drop_p = 0.25
+macro_dropout_p = 0.75
+enable_t_swap = true
+num_workers = 4
+use_amp_bf16 = true
+
+[eval]
+b4b_step_s = 30
+b1_distractor_ratio = 5
+b1_eval_standardized = false
+bootstrap_resamples = 2000
+label_fractions = [1.0, 0.1]
+batch_size = 256
+num_workers = 4
