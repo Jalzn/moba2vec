@@ -253,6 +253,40 @@ HERO_NETWORTH_INDICES: tuple[int, ...] = tuple(
 )
 GLOBAL_NETWORTH_INDICES: tuple[int, ...] = (GLOBAL_INDEX["diff_net_worth"],)
 
+# Macro-state / cumulative match-identity channels dropped selectively in SSL contrastive views
+HERO_MACRO_SHORTCUT_INDICES: tuple[int, ...] = tuple(
+    HERO_INDEX[name]
+    for name in (
+        "asinh_net_worth",
+        "asinh_total_xp",
+        "level_norm",
+        "asinh_last_hits",
+        "asinh_denies",
+        "asinh_camps_stacked",
+        "asinh_obs_placed",
+        "asinh_sen_placed",
+        "asinh_wards_destroyed",
+        "asinh_hero_dmg_cum",
+        "asinh_tower_dmg_cum",
+        "asinh_heal_and_stuns_cum",
+    )
+)
+GLOBAL_MACRO_SHORTCUT_INDICES: tuple[int, ...] = tuple(
+    GLOBAL_INDEX[name]
+    for name in (
+        "log_game_time",
+        "time_sin_1",
+        "time_cos_1",
+        "time_sin_2",
+        "time_cos_2",
+        "diff_net_worth",
+        "diff_total_xp",
+        "diff_kills",
+        "diff_towers_alive",
+        "diff_barracks_alive",
+    )
+)
+
 
 def normalize_entity_coords(x: float, y: float) -> tuple[float, float]:
     """Map Source-2 entity coordinates [0, 32768]^2 to clipped [-1, 1]^2."""

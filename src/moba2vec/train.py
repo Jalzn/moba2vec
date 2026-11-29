@@ -59,12 +59,14 @@ class Stage1TrainConfig:
     lambda_jepa: float = 1.0
     lambda_nce: float = 0.5
     lambda_vc: float = 0.1
+    lambda_recon: float = 0.0
     temperature: float = 0.07
     false_neg_gap_s: int = 60
     temporal_jitter_s: int = 3
     spatial_sigma: float = 0.015
     map_drop_p: float = 0.15
     event_drop_p: float = 0.15
+    macro_dropout_p: float = 0.0
     enable_t_swap: bool = True
     modality: ModalityMode = "full"
     drop_networth: bool = False
@@ -251,6 +253,7 @@ def train_moba2vec_stage1(
         spatial_sigma=cfg.spatial_sigma,
         map_drop_p=cfg.map_drop_p,
         event_drop_p=cfg.event_drop_p,
+        macro_dropout_p=cfg.macro_dropout_p,
         enable_t_swap=cfg.enable_t_swap,
         modality=cfg.modality,
         drop_networth=cfg.drop_networth,
@@ -314,6 +317,7 @@ def train_moba2vec_stage1(
         ep_jepa: list[float] = []
         ep_nce: list[float] = []
         ep_vc: list[float] = []
+        ep_recon: list[float] = []
 
         for batch in train_loader:
             cur_lr = _cosine_lr(global_step, total_steps, warmup_steps, cfg.lr)
@@ -366,10 +370,19 @@ def train_moba2vec_stage1(
                     false_neg_gap_s=cfg.false_neg_gap_s,
                 )
                 loss_vc = 0.5 * (vicreg_var_cov_loss(z1) + vicreg_var_cov_loss(z2))
+                if cfg.lambda_recon > 0.0 and model.state_recon_head is not None:
+                    recon_pred = model.state_recon_head(pred_seq).float()
+                    recon_tgt = model.build_state_recon_target(h1, mk1, g1).float()
+                    sq_err = (recon_pred - recon_tgt).pow(2).mean(dim=-1)
+                    mask_f = mask.to(sq_err.dtype)
+                    loss_recon = (sq_err * mask_f).sum() / mask_f.sum().clamp(min=1.0)
+                else:
+                    loss_recon = loss_jepa.new_zeros(())
                 loss = (
                     cfg.lambda_jepa * loss_jepa
                     + cfg.lambda_nce * loss_nce
                     + cfg.lambda_vc * loss_vc
+                    + cfg.lambda_recon * loss_recon
                 )
 
             loss.backward()
@@ -387,6 +400,7 @@ def train_moba2vec_stage1(
             ep_jepa.append(float(loss_jepa.item()))
             ep_nce.append(float(loss_nce.item()))
             ep_vc.append(float(loss_vc.item()))
+            ep_recon.append(float(loss_recon.item()))
 
         val_diag = _eval_stage1_diagnostics(model, target, val_loader, store, cfg, device)
         row = {
@@ -396,13 +410,15 @@ def train_moba2vec_stage1(
             "train_jepa": float(np.mean(ep_jepa)) if ep_jepa else float("nan"),
             "train_nce": float(np.mean(ep_nce)) if ep_nce else float("nan"),
             "train_vc": float(np.mean(ep_vc)) if ep_vc else float("nan"),
+            "train_recon": float(np.mean(ep_recon)) if ep_recon else float("nan"),
             **val_diag,
         }
         history.append(row)
         print(
             f"[MOBA2Vec] epoch {epoch + 1:02d}/{cfg.epochs} | "
             f"loss={row['train_loss']:.4f} (jepa={row['train_jepa']:.4f}, "
-            f"nce={row['train_nce']:.4f}, vc={row['train_vc']:.4f}) | "
+            f"nce={row['train_nce']:.4f}, vc={row['train_vc']:.4f}, "
+            f"recon={row['train_recon']:.4f}) | "
             f"val_rankme={row['val_rankme']:.1f} align={row['val_alignment']:.3f} "
             f"unif={row['val_uniformity']:.3f}",
             flush=True,
@@ -436,6 +452,7 @@ def train_flat_stmae(
         spatial_sigma=cfg.spatial_sigma,
         map_drop_p=cfg.map_drop_p,
         event_drop_p=cfg.event_drop_p,
+        macro_dropout_p=cfg.macro_dropout_p,
         enable_t_swap=cfg.enable_t_swap,
         modality=cfg.modality,
         drop_networth=cfg.drop_networth,

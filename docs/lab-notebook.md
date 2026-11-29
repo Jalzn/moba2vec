@@ -142,3 +142,21 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
     1. **Hypersphere anisotropy / cone effect (`val_uniformity = -0.392`, `nce = 0.0010`):** Contrastive pair was too easy (`±3s` jitter, `temp=0.07`), saturating InfoNCE by epoch 2 and leaving raw cosine retrieval trailing `PCA 1 Hz` (`B1 Masked R@5: 0.656 vs 0.756`, `mAP: 0.105 vs 0.175`).
     2. **Train-eval causal mismatch for B4b (`0.441` vs `lgbm_1hz 0.517`):** Backbone trained 100% bidirectionally (`causal=False`) while B4 evaluates strictly causally (`causal=True`, last token `seq[:, -1, :]`).
 - **Next:** Run Stage 1.5b targeted fix (`moba2vec_v2` — stronger augmentations, `temp=0.15`, `lambda_vc=1.0`, clean unmasked view for InfoNCE/VICReg, mixed causal training for B4 alignment + mean-centered cosine diagnostic) to beat `PCA 1 Hz` on B1 Masked and close the gap on B4b before freezing backbone for Stage 2.
+
+---
+
+## 2026-11-29 — Stage 1.5b Negative Diagnostic (`moba2vec_v2_seed0`): VICReg Over-Weighting & Macro-Shortcut Discovery
+
+- **Stage / Target:** Stage 1.5b Diagnostic (`results/stage15b/moba2vec_v2_seed0/`)
+- **Outcome (Negative Result — Crucial Diagnostic):**
+  - `moba2vec_v2_seed0` (`lambda_vc=1.0`, 40 epochs) degraded across all benchmarks vs `moba2vec_mvp_seed0`:
+    - B1 Masked R@5: `0.656 -> 0.504` (`mAP: 0.105 -> 0.082`; standardized `0.503 / 0.084` — confirming standardization alone does not explain the gap to PCA 1 Hz `0.756 / 0.175`).
+    - B4b VAEP AUPRC (100%): `0.441 -> 0.337`.
+    - B4c Teamfight `k=5s` AUROC: `0.737 -> 0.710`.
+- **Exact Root Causes Identified from Training Trajectory:**
+  1. **VICReg Over-Weighting (`lambda_vc=1.0`) injected white noise:** `vc` (`0.71`) constituted >80% of total loss (`0.87`), driving `val_rankme` to `319.5/384` while causing `train_jepa` to **increase 3.6×** from epoch 11 (`0.0190`) to epoch 40 (`0.0681`). Lesson: keep `lambda_vc <= 0.05`!
+  2. **Match-Identity / Macro-State Shortcut in InfoNCE + Missing High-Frequency State Preservation:** Two views from the same match share identical `log_game_time`, `diff_net_worth`, and `diff_towers`, allowing pure latent InfoNCE+JEPA to organize the space by macro match state (`mAP = 0.108`, similar to `duration_score = 0.110`) while discarding fine local dynamics needed for B1 (`PCA 1 Hz = 0.756 / 0.175`) and B4b (`lgbm_1hz = 0.517`).
+- **Next (Proposed Stage 1.5c — `moba2vec_v3`):**
+  1. Keep `lambda_vc = 0.05` (no white-noise distortion).
+  2. Add a lightweight **Masked State & Dynamics Reconstruction head** (`L_recon` over masked frames' hero/global/map summaries) alongside ST-JEPA so the `S_5 x S_5` `FrameEncoder` preserves fine 1 Hz tactical dynamics (building dmg, hero health/positions, waves, spells).
+  3. Add **Macro-Shortcut Dropout** on the contrastive views (randomly zeroing/jittering `log_game_time`, `diff_net_worth`, `diff_total_xp` in `InfoNCE` views) so InfoNCE must match **tactical geometry**, not match clock/gold.

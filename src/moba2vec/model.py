@@ -64,11 +64,12 @@ class MOBA2VecConfig:
     l2_layers: int = 4
     l2_heads: int = 8
     match_queries: int = 4
-    # Regularization & optional Hero-Aware ablation
+    # Regularization & optional Hero-Aware ablation / auxiliary state reconstruction
     dropout: float = 0.0
     hero_aware: bool = False
     hero_vocab_size: int = 200
     hero_dropout_p: float = 0.5
+    use_state_recon: bool = False
 
     @classmethod
     def tiny(cls) -> MOBA2VecConfig:
@@ -714,6 +715,30 @@ class MOBA2VecStage1(nn.Module):
             nn.SiLU(),
             nn.Linear(cfg.d_seg, cfg.proj_dim),
         )
+        # Optional S_5 x S_5-invariant state & dynamics reconstruction head (157d)
+        self.state_recon_head: nn.Module | None = (
+            nn.Sequential(
+                nn.LayerNorm(cfg.d_seg),
+                nn.Linear(cfg.d_seg, GLOBAL_DIM + 2 * HERO_DIM + 5),
+            )
+            if cfg.use_state_recon
+            else None
+        )
+
+    @staticmethod
+    def build_state_recon_target(
+        hero_x: torch.Tensor,
+        map_mask: torch.Tensor,
+        global_x: torch.Tensor,
+    ) -> torch.Tensor:
+        """Build S_5 x S_5-invariant per-frame state target (B, W, 157)."""
+        rad_mean = hero_x[:, :, :5, :].mean(dim=2)
+        dir_mean = hero_x[:, :, 5:, :].mean(dim=2)
+        pos_idx = [HERO_INDEX["pos_x"], HERO_INDEX["pos_y"]]
+        rad_std = hero_x[:, :, :5, pos_idx].std(dim=2, unbiased=False)
+        dir_std = hero_x[:, :, 5:, pos_idx].std(dim=2, unbiased=False)
+        map_frac = map_mask.to(hero_x.dtype).mean(dim=2, keepdim=True)
+        return torch.cat([global_x, rad_mean, dir_mean, rad_std, dir_std, map_frac], dim=-1)
 
     def encode_frames(
         self,

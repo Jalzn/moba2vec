@@ -296,12 +296,30 @@ class TestBlock6(unittest.TestCase):
                 warmup_epochs=0,
                 causal_prob=0.5,
                 unmasked_contrastive=True,
+                lambda_recon=1.0,
+                macro_dropout_p=0.5,
                 use_amp_bf16=False,
                 seed=1,
             )
 
-            # 1. MOBA2VecStage1 1-epoch train + checkpoint round-trip
-            moba = MOBA2VecStage1(MOBA2VecConfig.tiny())
+            # 1. MOBA2VecStage1 1-epoch train + checkpoint round-trip (with state_recon_head)
+            tiny_recon_cfg = MOBA2VecConfig(
+                d_frame=64,
+                l0_layers=2,
+                l0_heads=4,
+                d_seg=96,
+                l1_layers=2,
+                l1_heads=4,
+                predictor_layers=1,
+                proj_dim=64,
+                d_match=96,
+                l2_layers=2,
+                l2_heads=4,
+                match_queries=2,
+                dropout=0.0,
+                use_state_recon=True,
+            )
+            moba = MOBA2VecStage1(tiny_recon_cfg)
             ckpt_dir = root / "ckpts_moba"
             hist = train_moba2vec_stage1(
                 moba,
@@ -314,12 +332,13 @@ class TestBlock6(unittest.TestCase):
             )
             self.assertEqual(len(hist), 1)
             self.assertGreater(hist[0]["val_rankme"], 1.0)
+            self.assertGreater(hist[0]["train_recon"], 0.0)
             online_ckpt = ckpt_dir / "stage1_online.safetensors"
             self.assertTrue(online_ckpt.exists())
             with self.assertRaises(FileExistsError):
                 save_checkpoint_safetensors(moba, online_ckpt)
 
-            moba_loaded = MOBA2VecStage1(MOBA2VecConfig.tiny())
+            moba_loaded = MOBA2VecStage1(tiny_recon_cfg)
             load_checkpoint_safetensors(moba_loaded, online_ckpt, device)
             items = [(9004, 100), (9005, 120)]
             z_orig = extract_window_embeddings(
@@ -445,6 +464,7 @@ batch_size = 16
             "configs/stage1a_flat_stmae.toml",
             "configs/stage15_moba2vec_mvp.toml",
             "configs/stage15b_moba2vec_v2.toml",
+            "configs/stage15c_moba2vec_v3.toml",
         ]
         for rel in cfg_files:
             cfg = load_toml(REPO_ROOT / rel)

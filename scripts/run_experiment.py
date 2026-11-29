@@ -773,12 +773,14 @@ def run_experiment_from_config(
             lambda_jepa=_as_float(train_raw.get("lambda_jepa"), 1.0),
             lambda_nce=_as_float(train_raw.get("lambda_nce"), 0.5),
             lambda_vc=_as_float(train_raw.get("lambda_vc"), 0.1),
+            lambda_recon=_as_float(train_raw.get("lambda_recon"), 0.0),
             temperature=_as_float(train_raw.get("temperature"), 0.07),
             false_neg_gap_s=_as_int(train_raw.get("false_neg_gap_s"), 60),
             temporal_jitter_s=_as_int(train_raw.get("temporal_jitter_s"), 3),
             spatial_sigma=_as_float(train_raw.get("spatial_sigma"), 0.015),
             map_drop_p=_as_float(train_raw.get("map_drop_p"), 0.15),
             event_drop_p=_as_float(train_raw.get("event_drop_p"), 0.15),
+            macro_dropout_p=_as_float(train_raw.get("macro_dropout_p"), 0.0),
             enable_t_swap=_as_bool(train_raw.get("enable_t_swap"), True),
             modality=modality,
             drop_networth=drop_networth,
@@ -832,6 +834,7 @@ def run_experiment_from_config(
                     proj_dim=_as_int(model_raw.get("proj_dim"), 256),
                     dropout=_as_float(model_raw.get("dropout"), 0.0),
                     hero_aware=_as_bool(model_raw.get("hero_aware"), False),
+                    use_state_recon=_as_bool(model_raw.get("use_state_recon"), False),
                 )
             )
             moba_m = MOBA2VecStage1(m_cfg)

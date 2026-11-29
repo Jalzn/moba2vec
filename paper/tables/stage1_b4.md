@@ -1,6 +1,7 @@
 | Run | B4a NLL (100%) | B4a Brier (100%) | B4a AUROC (10%) | B4b Obj AUPRC | B4b dNW RMSE | B4c k=0s AUROC | B4c k=5s AUROC |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | stage15/moba2vec_mvp_seed0 | 0.478 | 0.162 | 0.816 | 0.441 | 0.340 | 0.701 | 0.737 |
+| stage15b/moba2vec_v2_seed0 | 0.493 | 0.165 | 0.801 | 0.337 | 0.346 | 0.681 | 0.710 |
 | stage1a/confounders_seed0:draft_only | 0.858 | 0.307 | 0.495 | 0.073 | 0.356 | 0.511 | 0.511 |
 | stage1a/confounders_seed0:duration_score | 0.491 | 0.165 | 0.841 | 0.118 | 0.353 | 0.661 | 0.670 |
 | stage1a/confounders_seed0:economy_only | 0.486 | 0.163 | 0.843 | 0.133 | 0.348 | 0.669 | 0.692 |

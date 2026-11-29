@@ -16,9 +16,11 @@ from moba2vec.config import read_json
 from moba2vec.schema import (
     COORD_SCALE,
     DEFAULT_WINDOW_S,
+    GLOBAL_MACRO_SHORTCUT_INDICES,
     GLOBAL_NETWORTH_INDICES,
     HERO_CL_ONLY_INDICES,
     HERO_INDEX,
+    HERO_MACRO_SHORTCUT_INDICES,
     HERO_NETWORTH_INDICES,
     HERO_ST_ONLY_INDICES,
     MAP_INDEX,
@@ -291,6 +293,7 @@ def augment_ssl_window(
     spatial_sigma: float = 0.015,
     map_drop_p: float = 0.15,
     event_drop_p: float = 0.15,
+    macro_dropout_p: float = 0.0,
     do_t_swap: bool = False,
 ) -> WindowArrays:
     """Apply semantically preserving tactical augmentations for MOBA2Vec SSL."""
@@ -330,6 +333,10 @@ def augment_ssl_window(
         sub[drop_e] = 0.0
         hero[:, :, ev_cols] = sub
 
+    if macro_dropout_p > 0.0 and float(rng.random()) < macro_dropout_p:
+        hero[:, :, list(HERO_MACRO_SHORTCUT_INDICES)] = 0.0
+        glob[:, list(GLOBAL_MACRO_SHORTCUT_INDICES)] = 0.0
+
     return WindowArrays(
         hero_x=hero,
         map_x=m_x,
@@ -364,6 +371,7 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
         spatial_sigma: float = 0.015,
         map_drop_p: float = 0.15,
         event_drop_p: float = 0.15,
+        macro_dropout_p: float = 0.0,
         enable_t_swap: bool = True,
         modality: ModalityMode = "full",
         drop_networth: bool = False,
@@ -378,6 +386,7 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
         self.spatial_sigma = spatial_sigma
         self.map_drop_p = map_drop_p
         self.event_drop_p = event_drop_p
+        self.macro_dropout_p = macro_dropout_p
         self.enable_t_swap = enable_t_swap
         self.modality: ModalityMode = modality
         self.drop_networth = drop_networth
@@ -441,6 +450,7 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
                         spatial_sigma=self.spatial_sigma,
                         map_drop_p=self.map_drop_p,
                         event_drop_p=self.event_drop_p,
+                        macro_dropout_p=0.25 * self.macro_dropout_p,
                         do_t_swap=do_swap,
                     )
                 )
@@ -453,6 +463,7 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
                         spatial_sigma=self.spatial_sigma,
                         map_drop_p=self.map_drop_p,
                         event_drop_p=self.event_drop_p,
+                        macro_dropout_p=self.macro_dropout_p,
                         do_t_swap=do_swap,
                     )
                 )
