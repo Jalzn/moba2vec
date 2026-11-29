@@ -179,3 +179,18 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
   - **B4c Teamfight Outcome (#1 overall across all horizons):** `k=0s: 0.712`, `k=3s: 0.735`, `k=5s: 0.750` (beats supervised `lgbm_1hz` `0.699 / 0.717 / 0.732` by up to **+1.8 pp**!).
   - **Latent Health:** `val_rankme = 150.6`, smooth monotonic decrease across all 4 losses (`jepa=0.0136`, `nce=0.0150`, `recon=0.0102`, `vc=0.7932`).
 - **Decision:** Freeze `MOBA2Vec v3` architecture & objective as primary Stage 1 backbone; proceed to Stage 2 (Level-2 `MatchEncoder`, B2, B3a/B3b + CKA, B5a), core ablations, multi-seed, and final locked Stage 4 Patch `7.41` confirmation.
+
+---
+
+## 2026-11-29 — Stage 2 Complete (`pro_740`, `val`): B2 Noise Robustness, B3 Team Fingerprinting (+ Lobby-Order Discovery) & B5a Label Efficiency
+
+- **Stage / Target:** Stage 2 (`results/stage2/{moba2vec_v3,flat_stmae}_s2_seed0/`, `paper/tables/stage2_{b2,b3,b5a}.{md,tex}`)
+- **Key Findings:**
+  - **B5a Label Efficiency (`1% -> 100%` of training series) — Massive MOBA2Vec v3 Win (10× Label Efficiency):**
+    - `B4a WinProb NLL`: `MOBA2Vec v3` beats `FlatSTMAE` at **every fraction**: `1% (0.594 vs 0.803, -0.209)`, `5% (0.524 vs 0.690)`, `10% (0.504 vs 0.603)`, `25% (0.488 vs 0.552)`, `100% (0.472 vs 0.496)`.
+    - `B4b VAEP Obj AUPRC`: `1% (0.287 vs 0.202, +8.5 pp)`, `10% (0.406 vs 0.315, +9.1 pp)`, `100% (0.461 vs 0.413, +4.8 pp)`. `MOBA2Vec v3` at **10% labels (`0.406`)** nearly matches `FlatSTMAE` at **100% labels (`0.413`)**.
+  - **B2 Noise Robustness (4,000-window gallery, Severities 1–3):** `MOBA2Vec v3` achieves `R@5 = 1.000` at S1/S3 across `temporal_drop` (up to 60% frame loss), `spatial_jitter` (up to 600 units), `temporal_shift` (up to ±10 s), and `modality_dropout` (full map token drop).
+  - **B3 Team Style Fingerprinting + Linear CKA (Important Scientific Discovery):**
+    - `MOBA2Vec v3` maintains near-zero confounder CKA (`CKA_draft = 0.084–0.090`, `CKA_econ = 0.002–0.006`) vs higher draft CKA for `FlatSTMAE` (`0.132–0.136`).
+    - `FlatSTMAE` scored higher raw B3 (`B3b R@5 = 0.505` vs `MOBA2Vec v3 = 0.218`) — revealing a **lobby slot-order confounder** in pro Dota 2 (teams sit in consistent `pid 0..4` lobby slots, which non-$S_5$-invariant models exploit, whereas exact $S_5 \times S_5$-invariant `MOBA2Vec` cannot!). We will explicitly test this with a $S_5$-permuted B3 audit in Stage 3!
+- **Next:** Run core ablations (`no_tswap`, `jepa_only`, `st_only`, `st_cl`, `rate_60s`, `hero_aware`, `no_networth`) and multi-seed (`seed1`, `seed2`) for `MOBA2Vec v3` on `pro_740`.

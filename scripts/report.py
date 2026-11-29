@@ -185,6 +185,151 @@ def generate_tables(results_root: Path, out_dir: Path) -> dict[str, Path]:
     )
     written["stage1_b4_md"] = b4_md
     written["stage1_b4_tex"] = b4_tex
+
+    # Table 3: Stage 2 Benchmark 2 (Noise Robustness R@5 across perturbations at severity 1/2/3)
+    s2_records: list[tuple[str, Mapping[str, object]]] = []
+    if results_root.exists():
+        for sp in sorted(results_root.rglob("summary.json")):
+            data = read_json(sp)
+            if "b2_noise_robustness" in data or "b3_match_encoder" in data:
+                lbl = f"{sp.parent.parent.name}/{sp.parent.name}"
+                s2_records.append((lbl, data))
+
+    if s2_records:
+        b2_headers = [
+            "Run",
+            "Drop S1/S3 R@5",
+            "Jitter S1/S3 R@5",
+            "Shift S1/S3 R@5",
+            "ModDrop S1/S3 R@5",
+        ]
+        b2_rows: list[list[str]] = []
+        for name, rec in s2_records:
+            b2 = _as_map(rec.get("b2_noise_robustness"))
+            if not b2:
+                continue
+
+            def _pair(kind: str, b2_map: Mapping[str, object] = b2) -> str:
+                km = _as_map(b2_map.get(kind))
+                s1 = _fmt(_as_map(km.get("sev_1")).get("recall_at_5"))
+                s3 = _fmt(_as_map(km.get("sev_3")).get("recall_at_5"))
+                return f"{s1} / {s3}"
+
+            b2_rows.append(
+                [
+                    name,
+                    _pair("temporal_drop"),
+                    _pair("spatial_jitter"),
+                    _pair("temporal_shift"),
+                    _pair("modality_dropout"),
+                ]
+            )
+        b2_md = out_dir / "stage2_b2.md"
+        b2_tex = out_dir / "stage2_b2.tex"
+        b2_md.write_text(_render_markdown_table(b2_headers, b2_rows), encoding="utf-8")
+        b2_tex.write_text(
+            _render_latex_table(
+                b2_headers,
+                b2_rows,
+                caption="Benchmark 2 Play2vec-style Noise Robustness (R@5 at Severity 1 / 3).",
+                label="tab:stage2_b2",
+            ),
+            encoding="utf-8",
+        )
+        written["stage2_b2_md"] = b2_md
+        written["stage2_b2_tex"] = b2_tex
+
+        # Table 4: Stage 2 Benchmark 3 (Team Style Fingerprinting + Linear CKA)
+        b3_headers = [
+            "Run",
+            "B3a mAP",
+            "B3a R@5",
+            "B3b mAP",
+            "B3b R@5",
+            "CKA Draft",
+            "CKA Econ",
+        ]
+        b3_rows: list[list[str]] = []
+        for name, rec in s2_records:
+            for key, suffix in (("b3_match_encoder", "L2-Match"), ("b3_mean_pool", "MeanPool")):
+                b3 = _as_map(rec.get(key))
+                if not b3:
+                    continue
+                b3a = _as_map(b3.get("b3a_cross_series"))
+                b3b = _as_map(b3.get("b3b_confounder_controlled"))
+                b3_rows.append(
+                    [
+                        f"{name} ({suffix})",
+                        _fmt(b3a.get("mAP")),
+                        _fmt(b3a.get("recall_at_5")),
+                        _fmt(b3b.get("mAP")),
+                        _fmt(b3b.get("recall_at_5")),
+                        _fmt(b3.get("linear_cka_vs_draft")),
+                        _fmt(b3.get("linear_cka_vs_economy")),
+                    ]
+                )
+        b3_md = out_dir / "stage2_b3.md"
+        b3_tex = out_dir / "stage2_b3.tex"
+        b3_md.write_text(_render_markdown_table(b3_headers, b3_rows), encoding="utf-8")
+        b3_tex.write_text(
+            _render_latex_table(
+                b3_headers,
+                b3_rows,
+                caption="Benchmark 3 Team Style Fingerprinting (B3a/B3b) and Confounder CKA.",
+                label="tab:stage2_b3",
+            ),
+            encoding="utf-8",
+        )
+        written["stage2_b3_md"] = b3_md
+        written["stage2_b3_tex"] = b3_tex
+
+        # Table 5: Stage 2 Benchmark 5a (Label Efficiency 1%..100%)
+        b5_headers = [
+            "Run",
+            "B4a NLL 1%",
+            "5%",
+            "10%",
+            "25%",
+            "100%",
+            "B4b AUPRC 1%",
+            "10%",
+            "100%",
+        ]
+        b5_rows: list[list[str]] = []
+        for name, rec in s2_records:
+            b5 = _as_map(rec.get("b5a_label_efficiency"))
+            b5a = _as_map(b5.get("b4a_winprob"))
+            b5b = _as_map(b5.get("b4b_vaep"))
+            if not (b5a or b5b):
+                continue
+            b5_rows.append(
+                [
+                    name,
+                    _fmt(_as_map(b5a.get("frac_001")).get("log_loss")),
+                    _fmt(_as_map(b5a.get("frac_005")).get("log_loss")),
+                    _fmt(_as_map(b5a.get("frac_010")).get("log_loss")),
+                    _fmt(_as_map(b5a.get("frac_025")).get("log_loss")),
+                    _fmt(_as_map(b5a.get("frac_100")).get("log_loss")),
+                    _fmt(_as_map(b5b.get("frac_001")).get("macro_objective_auprc")),
+                    _fmt(_as_map(b5b.get("frac_010")).get("macro_objective_auprc")),
+                    _fmt(_as_map(b5b.get("frac_100")).get("macro_objective_auprc")),
+                ]
+            )
+        b5_md = out_dir / "stage2_b5a.md"
+        b5_tex = out_dir / "stage2_b5a.tex"
+        b5_md.write_text(_render_markdown_table(b5_headers, b5_rows), encoding="utf-8")
+        b5_tex.write_text(
+            _render_latex_table(
+                b5_headers,
+                b5_rows,
+                caption="Benchmark 5a Label Efficiency Curve across 1% to 100% Training Series.",
+                label="tab:stage2_b5a",
+            ),
+            encoding="utf-8",
+        )
+        written["stage2_b5a_md"] = b5_md
+        written["stage2_b5a_tex"] = b5_tex
+
     return written
 
 
