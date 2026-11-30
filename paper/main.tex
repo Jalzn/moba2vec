@@ -1,36 +1,23 @@
-\documentclass[10pt,twocolumn]{article}
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
 
-\usepackage[margin=0.75in,columnsep=0.25in]{geometry}
-\usepackage{newtxtext,newtxmath}
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{microtype}
-\usepackage{amsmath,amsfonts}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
 \usepackage{booktabs}
 \usepackage{multirow}
-\usepackage{array}
 \usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
-\usepackage[numbers,sort&compress]{natbib}
-\usepackage[colorlinks=true,citecolor=blue!60!black,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
-\usepackage{caption}
-\usepackage{subcaption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
 \usepackage{balance}
-
-\captionsetup{font=small,labelfont=bf}
-\setlength{\parskip}{0pt}
-\setlength{\abovecaptionskip}{5pt}
-\setlength{\belowcaptionskip}{2pt}
-\renewenvironment{abstract}{\section*{Abstract}\small\noindent\ignorespaces}{\par\vspace{2pt}}
 
 % Okabe-Ito accents for TikZ architecture figure
 \definecolor{mobaBlue}{HTML}{0072B2}
 \definecolor{mobaOrange}{HTML}{D55E00}
 \definecolor{mobaGreen}{HTML}{009E73}
 \definecolor{mobaGold}{HTML}{E69F00}
-\definecolor{mobaPurple}{HTML}{CC79A7}
 \definecolor{mobaLight}{HTML}{EEF5FA}
 \definecolor{mobaGray}{HTML}{F4F5F7}
 
@@ -38,74 +25,71 @@
 \newcommand{\flatmae}{\textsc{FlatSTMAE}}
 \newcommand{\tswap}{\mathcal{T}_{180}}
 
-\title{\bfseries MOBA2Vec: Symmetry-Exact Hierarchical Self-Supervised Spatiotemporal Representations for Professional MOBA Replays}
-
-\author{
-  Jalmir Ferreira\\
-  Universidade Federal de Minas Gerais (UFMG), Belo Horizonte, Brazil\\
-  \texttt{https://github.com/Jalzn/moba2vec}
-}
-
-\date{}
-
 \begin{document}
+
+\title{MOBA2Vec: Symmetry-Exact Hierarchical Self-Supervised Spatiotemporal Representations for Professional MOBA Replays}
+
+\ifdefined\isblind
+\author{\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{Double-Blind Submission for IEEE Conference on Games (CoG)\\
+Code and reproducibility artifacts will be released upon acceptance.}}
+\else
+\author{\IEEEauthorblockN{Jalmir Ferreira}
+\IEEEauthorblockA{\textit{Department of Computer Science, Universidade Federal de Minas Gerais (UFMG)}\\
+Belo Horizonte, Brazil \\
+\texttt{https://github.com/Jalzn/moba2vec}}}
+\fi
+
 \maketitle
 
 \begin{abstract}
-Multiplayer Online Battle Arena (MOBA) esports such as \emph{Dota~2} generate rich, multi-agent, high-frequency spatiotemporal telemetry combining continuous 10-hero kinematics, discrete combat logs, and dynamic map-entity states under partial observability.
-Existing analytics rely on low-frequency ($\approx 1/60\,\mathrm{Hz}$) tabular snapshots, task-specific supervised predictors that overfit to current balance patches, or flat sequence encoders that break multi-agent permutation symmetry.
+Multiplayer Online Battle Arena (MOBA) esports such as \emph{Dota~2} generate dense, multi-agent spatiotemporal telemetry combining continuous 10-hero kinematics, discrete combat logs, and dynamic map entities under non-stationary balance patches.
+Prior analytics predominantly rely on low-frequency ($\approx 1/60\,\mathrm{Hz}$) tabular snapshots, patch-specific supervised predictors, or flat encoders that break multi-agent permutation symmetry.
 We introduce \moba{}, a self-supervised hierarchical spatiotemporal representation learning framework for $1\,\mathrm{Hz}$ professional \emph{Dota~2} replays.
 At Level~0, a relational graph-set \texttt{FrameEncoder} guarantees \emph{exact} $S_5 \times S_5$ intra-team permutation invariance and \emph{exact} $\mathbb{Z}_2$ ($\tswap$) Radiant/Dire diagonal-inversion equivariance by algebraic construction.
-At Level~1, a dual-mode RoPE temporal Transformer \texttt{SegmentEncoder} supports both bidirectional retrieval and strict zero-leakage online forecasting, pretrained with a hybrid objective combining Spatiotemporal Joint-Embedding Predictive Architecture (ST-JEPA), Macro-Shortcut-Dropout InfoNCE, gentle VICReg regularization, and $S_5 \times S_5$-invariant masked state reconstruction.
-To eliminate selection bias, we execute a strict cross-patch development protocol on $15{,}019$ professional replays ($14.0\mathrm{M}$ materialized $1\,\mathrm{Hz}$ frames) with two-clock PAVA pause alignment, conducting all architecture iterations exclusively on Patch~7.40 before a \emph{single locked confirmatory evaluation} on unseen Patch~7.41 ($1{,}890$ matches, $1{,}018$ series, $127{,}840$ retrieval queries).
-Zero-shot on Patch~7.41 with a frozen $12.95\mathrm{M}$-parameter backbone and linear probes, \moba{} outperforms a $19.90\mathrm{M}$-parameter \flatmae{} baseline across every benchmark ($+15.5\,\mathrm{pp}$ Full-Stream and $+11.8\,\mathrm{pp}$ Event-Tag-Masked Recall@5; $10\times$ label efficiency on short-horizon VAEP), surpasses supervised $1\,\mathrm{Hz}$ LightGBM on early teamfight prediction across all horizons ($k \in \{0,3,5\}\,\mathrm{s}$, up to $0.759$ vs.\ $0.745$ AUROC) and on $10\%$-label win-probability calibration ($0.454$ vs.\ $0.548$ NLL; $3\times$ lower ECE), and uncovers a pervasive \emph{lobby slot-order leakage} confounder where non-invariant models collapse by $-64\%$ mAP under random $S_5 \times S_5$ permutation while \moba{} incurs $0.000\%$ degradation.
+At Level~1, a dual-mode RoPE temporal Transformer \texttt{SegmentEncoder} supports both bidirectional retrieval and strict zero-leakage causal forecasting, pretrained via a calibrated hybrid objective combining Spatiotemporal JEPA, Macro-Shortcut-Dropout InfoNCE, gentle VICReg, and $S_5 \times S_5$-invariant masked state reconstruction.
+From a $15{,}019$-replay corpus, our two-clock PAVA pause-alignment pipeline materializes $4{,}673$ professional/qualifier matches ($14.0\mathrm{M}$ $1\,\mathrm{Hz}$ frames; $3{,}060$ paused matches aligned to $\le 1.0\,\mathrm{s}$).
+All development occurs strictly on Patch~7.40 (\texttt{train}: $1{,}668$, \texttt{val}: $416$) before a \emph{single locked confirmatory test} on unseen Patch~7.41 ($1{,}890$ matches, $1{,}018$ series, $127{,}840$ retrieval queries).
+Zero-shot on Patch~7.41 with a frozen $12.95\mathrm{M}$-parameter backbone, \moba{} substantially outperforms both a $19.90\mathrm{M}$ \flatmae{} and a compute/modality-matched $20.31\mathrm{M}$ \flatmae{}-Fair baseline across top-$K$ retrieval ($+15.5\,\mathrm{pp}$ Full and $+11.8\,\mathrm{pp}$ Event-Tag-Masked Recall@5), label efficiency ($10\times$ on short-horizon VAEP), and causal prediction; surpasses supervised $1\,\mathrm{Hz}$ LightGBM on early teamfight prediction across all horizons ($k \in \{0,3,5\}\,\mathrm{s}$, up to $0.759$ vs.\ $0.745$ AUROC) and on $60\,\mathrm{s}$ multikill valuation ($+3.6\,\mathrm{pp}$ AUPRC at $10\%$ labels); and uncovers a severe \emph{lobby slot-order leakage} confounder where non-invariant models collapse by $-64\%$ mAP under random $S_5 \times S_5$ permutation while \moba{} incurs $0.000\%$ degradation.
 \end{abstract}
+
+\begin{IEEEkeywords}
+Esports analytics, Dota 2, self-supervised learning, spatiotemporal representation learning, permutation invariance, JEPA.
+\end{IEEEkeywords}
 
 % ============================================================================
 \section{Introduction}
 \label{sec:intro}
 
-Competitive invasion sports and multiplayer esports are quintessential domains for multi-agent spatiotemporal modeling.
-In traditional sports such as basketball and football, self-supervised and multi-entity representation learning frameworks---including \texttt{baller2vec}~\cite{alcorn2021baller2vec}, \texttt{TacticAI}~\cite{wang2024tacticai}, \texttt{RisingBALLER}~\cite{adjileye2024risingballer}, and deep play-retrieval encoders~\cite{wang2019playretrieval}---have unified tactical search, action valuation~\cite{decroos2019vaep,fernandez2021epv}, and team style characterization~\cite{baouan2025optimal}.
-In contrast, Multiplayer Online Battle Arena (MOBA) analytics remains fragmented~\cite{costa2024moba}.
-Prior \emph{Dota~2} and \emph{Honor of Kings} studies predominantly train task-specific supervised models for win prediction~\cite{hodge2021win,yang2022hok}, death forecasting~\cite{katona2019time}, vision valuation~\cite{chitayat2020wards}, or heuristic encounter clustering~\cite{drachen2014dota2,schubert2016encounter} on coarse one-minute snapshots or fixed-slot feature vectors.
+Multi-agent spatiotemporal modeling has transformed traditional collective sports analytics through deep trajectory encoders, geometric symmetry networks, and short-horizon action valuation frameworks such as \texttt{baller2vec}~\cite{alcorn2021baller2vec}, \texttt{TacticAI}~\cite{wang2024tacticai}, \texttt{RisingBALLER}~\cite{adjileye2024risingballer}, deep play retrieval~\cite{wang2019playretrieval}, Expected Possession Value~\cite{fernandez2021epv}, and VAEP~\cite{decroos2019vaep}.
+In contrast, Multiplayer Online Battle Arena (MOBA) esports analytics remains fragmented~\cite{costa2024moba}.
+Prior \emph{Dota~2} and \emph{Honor of Kings} studies largely train task-specific supervised models for win prediction~\cite{hodge2021win,yang2022hok}, death forecasting~\cite{katona2019time}, ward valuation~\cite{chitayat2020wards}, or heuristic encounter clustering~\cite{drachen2014dota2,schubert2016encounter} on coarse one-minute snapshots or fixed-slot feature vectors.
 
-Transferring spatiotemporal foundation modeling to professional MOBA replays exposes four structural challenges that traditional sports models do not jointly resolve:
+Building a reusable spatiotemporal encoder for professional MOBA replays poses four domain-specific challenges:
 \begin{enumerate}
-    \item \textbf{Exact multi-agent and map symmetries.} A \emph{Dota~2} match pits two unordered 5-hero sets ($S_5 \times S_5$) on an approximately point-symmetric map ($\tswap$: $180^\circ$ rotation exchanging Radiant and Dire). As we demonstrate empirically in Section~\ref{sec:b3_audit}, concatenating hero features in raw lobby slot order (\texttt{pid 0..9}) introduces a severe \emph{lobby slot-order leakage} confounder in professional tournaments where teams habitually occupy fixed draft slots.
-    \item \textbf{Non-stationary balance-patch distribution shift.} MOBA games undergo major balance patches that alter hero statistics, item timings, and map geometry. Representations coupled to static hero identities or patch-specific supervised trees degrade across patches.
-    \item \textbf{Multi-rate, multimodal telemetry with asynchronous pauses.} Professional replays interleave $1\,\mathrm{Hz}$ continuous hero kinematics, discrete sub-second combat logs, and variable-length map entities (buildings, Roshan, wards, creep waves) while exhibiting frequent administrative pauses that desynchronize demo ticks from game time.
-    \item \textbf{Shortcut learning and dual-mode deployment.} Self-supervised encoders trained with contrastive objectives readily exploit macro match-state shortcuts (game clock, net worth) instead of fine tactical geometry, while offline retrieval (bidirectional) and live win/action forecasting (strictly causal) impose conflicting attention constraints.
+    \item \textbf{Exact multi-agent and map symmetries.} A \emph{Dota~2} match pits two unordered 5-hero sets ($S_5 \times S_5$) on an approximately point-symmetric map ($\tswap$: $180^\circ$ rotation exchanging Radiant and Dire). As we demonstrate in Section~\ref{sec:b3_audit}, flat encoders that concatenate fixed lobby slots (\texttt{pid 0..9}) exploit a severe \emph{lobby slot-order leakage} confounder in pro tournaments where teams habitually sit in fixed seats.
+    \item \textbf{Balance-patch distribution shift.} Major patches alter hero balance, economy pacing, and map timings. Models coupled to hero IDs or patch-specific trees risk overfitting to a single meta.
+    \item \textbf{Multi-rate multimodal telemetry with pauses.} Pro replays interleave $1\,\mathrm{Hz}$ continuous kinematics, sub-second directed combat logs, and dynamic map entities (buildings, Roshan, wards, creep waves) while administrative pauses desynchronize demo ticks from game time.
+    \item \textbf{Macro shortcuts and dual-mode use.} Contrastive SSL readily exploits match-level shortcuts (game clock, net worth) instead of fine tactical geometry, while offline play retrieval (bidirectional) and live forecasting (strictly causal) require distinct attention masks.
 \end{enumerate}
 
-We address these challenges with \moba{}, a hierarchical self-supervised spatiotemporal representation learning framework trained on $1\,\mathrm{Hz}$ professional \emph{Dota~2} replays.
-Our work makes four primary contributions:
+We address these challenges with \moba{}, a symmetry-exact, 2-level hierarchical self-supervised encoder (Frame $\to$ Segment, plus an exploratory match-level diagnostic).
+Our contributions are fourfold:
 \begin{itemize}
-    \item \textbf{Symmetry-Exact Hierarchical Architecture (Section~\ref{sec:method}).} We design a 3-level hierarchy whose Level-0 \texttt{FrameEncoder} achieves exact $S_5 \times S_5$ permutation invariance ($<5 \times 10^{-6}$ in \texttt{fp32}) and exact $\mathbb{Z}_2$ ($\tswap$) equivariant symmetric/antisymmetric decomposition ($<10^{-5}$) by team-relative canonicalization and Dual-Team Pooling by Multihead Attention (PMA)~\cite{lee2019settransformer}. Level~1 pairs a dual-mode causal/bidirectional RoPE Transformer~\cite{su2024roformer} with a hybrid SSL objective---ST-JEPA~\cite{assran2023ijepa}, Macro-Shortcut-Dropout InfoNCE, gentle VICReg~\cite{bardes2022vicreg}, and $S_5 \times S_5$-invariant masked state reconstruction---that resolves both representation collapse and macro-state shortcuts.
-    \item \textbf{Leakage-Free Cross-Patch Protocol and Two-Clock ETL (Section~\ref{sec:setup}).} On a $15{,}019$-match professional corpus, we introduce a two-clock Pool-Adjacent-Violators (PAVA) pause-alignment pipeline accepting $94.5\%$ of replays ($14.0\mathrm{M}$ $1\,\mathrm{Hz}$ frames; $3{,}060$ paused matches aligned to $\le 1.0\,\mathrm{s}$ verified against independent death counts) and enforce a strict split protocol with a $61.8\,\mathrm{h}$ temporal buffer and a \emph{single locked confirmatory test} on unseen Patch~7.41.
-    \item \textbf{Strong Zero-Shot Cross-Patch Generalization and Label Efficiency (Section~\ref{sec:results}).} Frozen $12.95\mathrm{M}$-parameter \moba{} embeddings trained solely on Patch~7.40 transfer zero-shot to Patch~7.41 ($1{,}890$ matches, $127{,}840$ queries), decisively outperforming a $19.90\mathrm{M}$-parameter \flatmae{} baseline across every metric ($+15.5\,\mathrm{pp}$ Full R@5, $+11.8\,\mathrm{pp}$ Event-Tag-Masked R@5, $10\times$ label efficiency on B4b VAEP) and beating supervised $1\,\mathrm{Hz}$ LightGBM~\cite{ke2017lightgbm} on all early teamfight horizons ($k \in \{0,3,5\}\,\mathrm{s}$) and $10\%$-label win-probability calibration ($-0.094$ NLL, $3\times$ lower ECE).
-    \item \textbf{Empirical Diagnostics and Scientific Discovery (Sections~\ref{sec:b3_audit}--\ref{sec:ablations}).} Through systematic controlled ablations, we quantify: (i)~\emph{lobby slot-order leakage}, where \flatmae{} collapses by $-33.5\,\mathrm{pp}$ R@5 ($-64\%$ mAP) under random $S_5 \times S_5$ slot permutation while \moba{} shows $0.000\%$ drop; (ii)~a negative diagnostic showing how over-weighted VICReg ($\lambda_{\mathrm{vc}}=1.0$) injects isotropic noise and degrades ST-JEPA $3.6\times$; (iii)~why hero-agnostic kinematics outperform hero-ID FiLM conditioning by $+18.3\,\mathrm{pp}$ Masked R@5; and (iv)~why $1\,\mathrm{Hz}$ resolution is critical ($+19.3\,\mathrm{pp}$ B4b AUPRC over $1/60\,\mathrm{Hz}$).
+    \item \textbf{Symmetry-Exact Hierarchical Encoder (Section~\ref{sec:method}):} A Level-0 \texttt{FrameEncoder} guaranteeing exact $S_5 \times S_5$ invariance ($<5\times 10^{-6}$ in \texttt{fp32}) and exact $\mathbb{Z}_2$ ($\tswap$) symmetric/antisymmetric equivariance ($<10^{-5}$) via team-relative canonicalization and Dual-Team PMA~\cite{lee2019settransformer}, paired with a dual-mode causal/bidirectional Level-1 RoPE Transformer~\cite{su2024roformer} trained via a calibrated 4-term SSL objective (ST-JEPA, Macro-Shortcut-Dropout InfoNCE, gentle VICReg, and $S_5 \times S_5$-invariant masked state reconstruction).
+    \item \textbf{Two-Clock PAVA ETL and Locked Cross-Patch Protocol (Section~\ref{sec:setup}):} We align $4{,}673$ pro/qualifier replays ($14.0\mathrm{M}$ $1\,\mathrm{Hz}$ frames; $3{,}060$ paused matches verified to $\le 1.0\,\mathrm{s}$ against independent death counts) and enforce zero series overlap, chronological buffers ($48.4\,\mathrm{h}$ / $61.8\,\mathrm{h}$), and a \emph{single locked confirmatory test} on unseen Patch~7.41 ($1{,}890$ matches).
+    \item \textbf{Strong Cross-Patch Combat Generalization, Label Efficiency, and Honest Boundaries (Section~\ref{sec:results}):} Zero-shot on Patch~7.41, frozen $12.95\mathrm{M}$ \moba{} beats larger \flatmae{} ($19.90\mathrm{M}$) and parity-matched \flatmae{}-Fair ($20.31\mathrm{M}$) across top-$K$ retrieval, $10\times$ VAEP label efficiency, and all causal probes. Against supervised $1\,\mathrm{Hz}$ LightGBM~\cite{ke2017lightgbm}, frozen \moba{} leads \emph{overall} on all early teamfight horizons ($k\in\{0,3,5\}\,\mathrm{s}$, up to $0.759$ vs.\ $0.745$ AUROC) and $60\,\mathrm{s}$ multikill valuation ($+3.6\,\mathrm{pp}$ at $10\%$ labels), while transparently identifying where trees/PCA retain edges (structural threshold targets and raw B1 PCA). A lightweight 2-layer MLP over frozen embeddings jumps B4b AUPRC from $0.461 \to 0.493$ (Roshan $\to 0.600$), proving structural cues reside in the frozen manifold.
+    \item \textbf{Scientific Diagnostics and Discovery (Sections~\ref{sec:b3_audit}--\ref{sec:ablations}):} We uncover \emph{lobby slot-order leakage} ($-64\%$ mAP collapse in \flatmae{} under $S_5 \times S_5$ permutation vs.\ $0.000\%$ drop in \moba{}), document a negative VICReg+JEPA diagnostic ($\lambda_{\mathrm{vc}}=1.0$ inflating RankMe via noise and degrading JEPA $3.6\times$), prove $1\,\mathrm{Hz}$ superiority ($+19.3\,\mathrm{pp}$ B4b over $1/60\,\mathrm{Hz}$) and hero-agnostic superiority ($+18.3\,\mathrm{pp}$ B1M R@5 over Hero-ID FiLM~\cite{perez2018film}), and present a real Patch~7.41 qualitative minimap case study.
 \end{itemize}
 
 % ============================================================================
 \section{Related Work}
 \label{sec:related}
 
-\paragraph{Spatiotemporal Representation Learning in Collective Sports.}
-Deep multi-agent trajectory models have transformed basketball and football analytics.
-Early work modeled multi-agent movement via imitation learning~\cite{le2017ghosting} and CNN/RNN movement embeddings~\cite{nistala2019nba}, while \citet{wang2019playretrieval} pioneered deep play retrieval from tracking sequences.
-More recently, \texttt{baller2vec}~\cite{alcorn2021baller2vec} introduced multi-entity self-attention for NBA trajectories, \texttt{RisingBALLER}~\cite{adjileye2024risingballer} framed players as tokens and matches as sentences, \texttt{TacticAI}~\cite{wang2024tacticai} exploited geometric symmetry equivariance via graph neural networks for football corner kicks, and \citet{baouan2025optimal} quantified team playing styles via optimal-transport embeddings.
-For action valuation, Expected Threat~\cite{singh2018xt}, Off-Ball Scoring Opportunity~\cite{spearman2018beyond}, Expected Possession Value~\cite{fernandez2019epv,fernandez2021epv}, and VAEP~\cite{decroos2019vaep} established short-horizon probabilistic valuation frameworks later extended to CS:GO~\cite{xenopoulos2020csgo}.
-\moba{} adapts symmetry-equivariant relational modeling~\cite{wang2024tacticai,lee2019settransformer} and VAEP-style short-horizon valuation~\cite{decroos2019vaep} to the much richer multi-modal, partially observable MOBA setting.
-
-\paragraph{AI and Analytics in MOBA Esports.}
-Large-scale deep reinforcement learning demonstrated superhuman control in \emph{Dota~2}~\cite{berner2019dota2}, whereas observational MOBA analytics has focused on supervised win prediction~\cite{hodge2021win,yang2022hok}, combat death forecasting~\cite{katona2019time}, ward vision valuation~\cite{chitayat2020wards}, and clustering-based encounter or team behavior analysis~\cite{drachen2014dota2,schubert2016encounter}; see \citet{costa2024moba} for a comprehensive survey.
-\texttt{player2vec}~\cite{wang2024player2vec} applies language modeling to discrete player event logs, but omits continuous spatial trajectories and exact team symmetries.
-To our knowledge, \moba{} is the first symmetry-exact, self-supervised hierarchical encoder trained directly on $1\,\mathrm{Hz}$ multimodal professional MOBA replays and validated under a locked cross-patch transfer protocol.
-
-\paragraph{Self-Supervised Learning for Non-Vision Sequences.}
-Joint-Embedding Predictive Architectures (I-JEPA)~\cite{assran2023ijepa} avoid low-level pixel reconstruction waste by predicting masked target representations from an exponential moving average (EMA) encoder, while Masked Autoencoders (MAE)~\cite{he2022mae} preserve high-frequency local structure and contrastive objectives (InfoNCE)~\cite{chen2020simclr,wang2020alignment} shape global hyperspherical retrieval geometry.
-Collapse diagnostics such as RankMe~\cite{garrido2023rankme} and covariance regularizers such as VICReg~\cite{bardes2022vicreg} stabilize latent spaces, yet our Stage~1.5b diagnostic reveals that excessive VICReg weight can inflate RankMe with non-semantic white noise---motivating our calibrated hybrid objective.
+In collective sports, \texttt{baller2vec}~\cite{alcorn2021baller2vec} and \texttt{RisingBALLER}~\cite{adjileye2024risingballer} apply multi-entity Transformers to tracking and event streams; \texttt{TacticAI}~\cite{wang2024tacticai} leverages geometric reflection equivariance for football corners; \cite{wang2019playretrieval} introduces deep play retrieval; and \cite{baouan2025optimal} measures team playing styles via optimal transport.
+Short-horizon valuation frameworks---xT~\cite{singh2018xt}, OBSO~\cite{spearman2018beyond}, EPV~\cite{fernandez2019epv,fernandez2021epv}, and VAEP~\cite{decroos2019vaep,xenopoulos2020csgo}---value actions by near-term scoring/objective probabilities.
+In MOBA esports~\cite{costa2024moba}, while RL achieved superhuman control~\cite{berner2019dota2}, observational analytics focuses on supervised live win prediction~\cite{hodge2021win,yang2022hok}, death forecasting~\cite{katona2019time}, vision value~\cite{chitayat2020wards}, and encounter clustering~\cite{drachen2014dota2,schubert2016encounter}; \texttt{player2vec}~\cite{wang2024player2vec} models discrete event logs without continuous spatial graphs or exact team symmetries.
+Our SSL design synthesizes I-JEPA~\cite{assran2023ijepa}, MAE~\cite{he2022mae}, InfoNCE~\cite{chen2020simclr,wang2020alignment}, VICReg~\cite{bardes2022vicreg}, and RankMe~\cite{garrido2023rankme} under exact $S_5 \times S_5$ and $\mathbb{Z}_2$ inductive biases.
 
 % ============================================================================
 \section{The \moba{} Framework}
@@ -114,72 +98,63 @@ Collapse diagnostics such as RankMe~\cite{garrido2023rankme} and covariance regu
 \subsection{Multimodal $1\,\mathrm{Hz}$ State Representation}
 \label{sec:representation}
 
-Each professional \emph{Dota~2} match $m$ of duration $T_m$ seconds (including a $60\,\mathrm{s}$ pre-horn phase) is materialized onto an exact $1\,\mathrm{Hz}$ game-clock grid $t \in \{-60,\dots,T_m-1\}$.
-Every frame $X_t = (\mathbf{H}_t, \mathbf{M}_t, \mathbf{m}_t^{\mathrm{mask}}, \mathbf{E}_t^{\mathrm{cl}}, \mathbf{g}_t)$ comprises four synchronized modalities defined in a single canonical feature schema:
-\begin{itemize}
-    \item \textbf{Hero Nodes $\mathbf{H}_t \in \mathbb{R}^{10 \times 64}$:} For Radiant slots $\{0..4\}$ and Dire slots $\{5..9\}$, $64$ continuous channels capturing normalized kinematics ($10\mathrm{d}$, world coordinates scaled to $[-1,1]^2$ centered at $(16384,16384)$ with scale $8192$, velocities, speed, signed river distance, base distances, teleport jump flag), vitals and availability ($9\mathrm{d}$, HP/mana fractions, respawn/buyback timers, Aegis), economy/vision/progression ($18\mathrm{d}$, $\operatorname{asinh}$-scaled net worth, XP, team shares, $15\,\mathrm{s}$ deltas, last hits, wards, smokes, cumulative damage), exact $1\,\mathrm{s}$ crowd-control/modifier intervals ($11\mathrm{d}$, stun, hex, root, silence, disarm, break, taunt, slow, debuff-immunity, invisibility, smoke), discrete $1\,\mathrm{s}$ combat-log aggregates ($12\mathrm{d}$, hero/building damage, healing, kills/deaths/assists, casts, items, purchases, pings), and partial-visibility proxies ($4\mathrm{d}$, exponentially decayed enemy observation recency at $5/20/60\,\mathrm{s}$ and nearest enemy ward distance).
-    \item \textbf{Map Entity Tokens $\mathbf{M}_t \in \mathbb{R}^{48 \times 12}$ with Mask $\mathbf{m}_t^{\mathrm{mask}} \in \{0,1\}^{48}$:} Up to $48$ active tokens representing towers, barracks, ancients, outposts, Roshan, observer/sentry wards, top/mid/bot creep-wave centroids, runes, and farm/ping centroids, encoded with normalized type, side $s \in \{-1,0,+1\}$, coordinates, HP/density, age/reliability, wave balance, and missingness flag.
-    \item \textbf{Combat-Log Hero-to-Hero Edges $\mathbf{E}_t^{\mathrm{cl}} \in \mathbb{R}^{10 \times 10 \times 4}$:} Directed $1\,\mathrm{s}$ pairwise hero interactions (damage, heal/buff, crowd-control, kill/assist from hero $i$ to $j$).
-    \item \textbf{Global Context $\mathbf{g}_t \in \mathbb{R}^{24}$:} Game clock, day/night cycle, signed Radiant--Dire macro differentials (net worth, XP, kills, towers, barracks, alive counts, buybacks), Roshan status/timer, and per-team aggregate indicators.
-\end{itemize}
-Crucially, by default \moba{} is \textbf{hero-agnostic}: hero identity IDs are omitted from $\mathbf{H}_t$, forcing representations to capture transferable tactical kinematics and resource interactions rather than patch-specific champion memorization.
+Each match $m$ of duration $T_m$ seconds (including $60\,\mathrm{s}$ pre-horn) is materialized onto an exact $1\,\mathrm{Hz}$ game-clock grid.
+Every frame $X_t = (\mathbf{H}_t, \mathbf{M}_t, \mathbf{m}_t^{\mathrm{mask}}, \mathbf{E}_t^{\mathrm{cl}}, \mathbf{g}_t)$ synchronizes four modalities:
+(i)~\textbf{Hero Nodes $\mathbf{H}_t \in \mathbb{R}^{10 \times 64}$} (Radiant $0..4$, Dire $5..9$): normalized kinematics ($10\mathrm{d}$, coordinates scaled to $[-1,1]^2$, velocities, river/base distances, TP jump), vitals/availability ($9\mathrm{d}$, HP/mana, respawn/buyback, Aegis), economy/vision/progression ($18\mathrm{d}$, $\operatorname{asinh}$-scaled net worth, XP, team shares, $15\,\mathrm{s}$ deltas, wards, smokes, cumulative damage), exact $1\,\mathrm{s}$ crowd-control/modifier intervals ($11\mathrm{d}$, stun, hex, root, silence, disarm, break, taunt, slow, debuff-immunity, invisibility, smoke), $1\,\mathrm{s}$ combat-log aggregates ($12\mathrm{d}$, hero/building damage, heals, K/D/A, casts, items, purchases, pings), and partial-visibility decay proxies ($4\mathrm{d}$, $5/20/60\,\mathrm{s}$ recency and nearest enemy ward);
+(ii)~\textbf{Map Entity Tokens $\mathbf{M}_t \in \mathbb{R}^{48 \times 12}$} with mask $\mathbf{m}_t^{\mathrm{mask}} \in \{0,1\}^{48}$ covering towers, barracks, ancients, outposts, Roshan, wards, lane creep waves, runes, and farm/ping centroids;
+(iii)~\textbf{Directed Combat-Log Edges $\mathbf{E}_t^{\mathrm{cl}} \in \mathbb{R}^{10 \times 10 \times 4}$} (pairwise $1\,\mathrm{s}$ damage, heal/buff, CC, kill/assist); and
+(iv)~\textbf{Global Context $\mathbf{g}_t \in \mathbb{R}^{24}$} (clock, day/night, signed Radiant--Dire macro differentials, Roshan state).
+By default, \moba{} is strictly \textbf{hero-agnostic} (no hero IDs in $\mathbf{H}_t$).
 
 \begin{figure*}[t]
 \centering
-\resizebox{\textwidth}{!}{%
+\resizebox{0.98\textwidth}{!}{%
 \begin{tikzpicture}[
     font=\sffamily\footnotesize,
-    node distance=5mm and 6mm,
-    box/.style={draw=black!65, rounded corners=3pt, align=center, inner sep=4pt, minimum height=9mm, line width=0.6pt},
+    node distance=4.5mm and 5.5mm,
+    box/.style={draw=black!65, rounded corners=3pt, align=center, inner sep=3.5pt, minimum height=8.5mm, line width=0.6pt},
     l0box/.style={box, fill=mobaLight, draw=mobaBlue},
     l1box/.style={box, fill=mobaGreen!10, draw=mobaGreen!80!black},
     l2box/.style={box, fill=mobaGold!14, draw=mobaGold!80!black},
     lossbox/.style={box, fill=mobaOrange!12, draw=mobaOrange!85!black, font=\sffamily\scriptsize},
     inp/.style={box, fill=mobaGray, draw=black!45, font=\sffamily\scriptsize},
-    arr/.style={-{Stealth[length=2.2mm,width=1.6mm]}, thick, draw=black!75}
+    arr/.style={-{Stealth[length=2.1mm,width=1.5mm]}, thick, draw=black!75}
 ]
-
-% Inputs
 \node[inp] (in_h) {Hero Nodes $\mathbf{H}_t$\\$(10 \times 64)$};
-\node[inp, below=2.5mm of in_h] (in_e) {Combat Edges $\mathbf{E}_t^{\mathrm{cl}}$\\$(10 \times 10 \times 4)$};
-\node[inp, below=2.5mm of in_e] (in_m) {Map Tokens $\mathbf{M}_t$\\$(48 \times 12)$};
-\node[inp, below=2.5mm of in_m] (in_g) {Global Context $\mathbf{g}_t$\\$(24\mathrm{d})$};
+\node[inp, below=2mm of in_h] (in_e) {Combat Edges $\mathbf{E}_t^{\mathrm{cl}}$\\$(10 \times 10 \times 4)$};
+\node[inp, below=2mm of in_e] (in_m) {Map Tokens $\mathbf{M}_t$\\$(48 \times 12)$};
+\node[inp, below=2mm of in_m] (in_g) {Global $\mathbf{g}_t$\\$(24\mathrm{d})$};
 
-% Level 0 FrameEncoder
-\node[l0box, right=8mm of in_h, yshift=-6mm, minimum width=28mm] (canon) {\textbf{Team-Relative}\\Canonicalization\\($s_i \in \{-1,+1\}$)};
-\node[l0box, below=4mm of canon, minimum width=28mm] (rel) {\textbf{3$\times$ Relational Blocks}\\Edge-Biased Hero Attn\\+ Hero$\leftarrow$Map Cross-Attn};
-\node[l0box, right=7mm of rel, yshift=6mm, minimum width=27mm] (pma) {\textbf{Dual-Team PMA}\\Shared on R($0..4$), D($5..9$)\\$\mathbf{f}_t^{\mathrm{sym}},\ \mathbf{f}_t^{\mathrm{diff}}$};
-
-\begin{scope}[on background layer]
-  \node[fit=(canon)(rel)(pma), draw=mobaBlue, dashed, rounded corners=5pt, fill=mobaBlue!4, inner sep=5pt, label={[font=\sffamily\scriptsize\bfseries, text=mobaBlue]above:Level 0: FrameEncoder ($d_0=256$, Exact $S_5{\times}S_5$ \& $\mathbb{Z}_2$ $\tswap$)}] (l0grp) {};
-\end{scope}
-
-% Level 1 SegmentEncoder
-\node[l1box, right=10mm of pma, yshift=5mm, minimum width=31mm] (conv) {\textbf{1D ConvStem ($k{=}3$)}\\Left-Pad (Causal) or\\Sym-Pad (Bidirectional)};
-\node[l1box, below=4mm of conv, minimum width=31mm] (rope) {\textbf{4$\times$ RoPE Transformer}\\($d_1{=}384$, 8 heads, SwiGLU)\\Dual-Mode ($p_{\mathrm{causal}}{=}0.35$)};
-\node[l1box, right=7mm of rope, yshift=5mm, minimum width=24mm] (pool) {\textbf{Play Embedding}\\$\mathbf{z}_k \in \mathbb{R}^{384}$\\(AttnPool / Last)};
+\node[l0box, right=7mm of in_h, yshift=-5.5mm, minimum width=27mm] (canon) {\textbf{Team-Relative}\\Canonicalization\\($s_i \in \{-1,+1\}$)};
+\node[l0box, below=3.5mm of canon, minimum width=27mm] (rel) {\textbf{3$\times$ Relational Blocks}\\Edge-Biased Hero Attn\\+ Hero$\leftarrow$Map Cross-Attn};
+\node[l0box, right=6mm of rel, yshift=5.5mm, minimum width=26mm] (pma) {\textbf{Dual-Team PMA}\\Shared R($0..4$), D($5..9$)\\$\mathbf{f}_t^{\mathrm{sym}},\ \mathbf{f}_t^{\mathrm{diff}}$};
 
 \begin{scope}[on background layer]
-  \node[fit=(conv)(rope)(pool), draw=mobaGreen!80!black, dashed, rounded corners=5pt, fill=mobaGreen!4, inner sep=5pt, label={[font=\sffamily\scriptsize\bfseries, text=mobaGreen!70!black]above:Level 1: SegmentEncoder ($W{=}30\,\mathrm{s}$ at $1\,\mathrm{Hz}$, $12.95\mathrm{M}$ params)}] (l1grp) {};
+  \node[fit=(canon)(rel)(pma), draw=mobaBlue, dashed, rounded corners=5pt, fill=mobaBlue!4, inner sep=4.5pt, label={[font=\sffamily\scriptsize\bfseries, text=mobaBlue]above:Level 0: FrameEncoder ($d_0=256$, Exact $S_5{\times}S_5$ \& $\mathbb{Z}_2$ $\tswap$)}] (l0grp) {};
 \end{scope}
 
-% SSL Heads below Level 1
-\node[lossbox, below=7mm of rope, xshift=-4mm, minimum width=31mm] (jepa) {\textbf{ST-JEPA Predictor}\\EMA Target ($\tau: 0.996{\to}0.9995$)\\Block/Suffix Mask ($45\%$)};
-\node[lossbox, right=5mm of jepa, minimum width=33mm] (nce) {\textbf{Macro-Drop InfoNCE + VICReg}\\$p_{\mathrm{macro}}{=}0.75$, $\lambda_{\mathrm{nce}}{=}0.5$, $\lambda_{\mathrm{vc}}{=}0.05$\\Hard In-Match Negatives};
-\node[lossbox, below=4.5mm of jepa, minimum width=46mm] (recon) {\textbf{$S_5{\times}S_5$-Invariant State Recon ($\mathcal{L}_{\mathrm{recon}}$)}\\Predicts $157\mathrm{d}$ masked frame summaries ($\lambda_{\mathrm{rec}}{=}1.0$)};
-
-% Level 2 MatchEncoder
-\node[l2box, right=10mm of pool, yshift=4mm, minimum width=29mm] (l2tr) {\textbf{4$\times$ Match Transformer}\\Fourier + Rel.\ Time\\($d_2{=}384$, RoPE)};
-\node[l2box, below=4mm of l2tr, minimum width=29mm] (mqp) {\textbf{Multi-Query Pooling}\\($Q{=}4$) $\to \mathbf{Z}_m \in \mathbb{R}^{384}$\\(Team Fingerprinting)};
+\node[l1box, right=9mm of pma, yshift=4.5mm, minimum width=30mm] (conv) {\textbf{1D ConvStem ($k{=}3$)}\\Left-Pad (Causal) or\\Sym-Pad (Bidirectional)};
+\node[l1box, below=3.5mm of conv, minimum width=30mm] (rope) {\textbf{4$\times$ RoPE Transformer}\\($d_1{=}384$, 8h, SwiGLU)\\Dual-Mode ($p_{\mathrm{causal}}{=}0.35$)};
+\node[l1box, right=6mm of rope, yshift=4.5mm, minimum width=23mm] (pool) {\textbf{Play Emb.}\\$\mathbf{z}_k \in \mathbb{R}^{384}$\\(Attn / Last)};
 
 \begin{scope}[on background layer]
-  \node[fit=(l2tr)(mqp), draw=mobaGold!80!black, dashed, rounded corners=5pt, fill=mobaGold!5, inner sep=5pt, label={[font=\sffamily\scriptsize\bfseries, text=mobaGold!75!black]above:Level 2: MatchEncoder}] (l2grp) {};
+  \node[fit=(conv)(rope)(pool), draw=mobaGreen!80!black, dashed, rounded corners=5pt, fill=mobaGreen!4, inner sep=4.5pt, label={[font=\sffamily\scriptsize\bfseries, text=mobaGreen!70!black]above:Level 1: SegmentEncoder ($W{=}30\,\mathrm{s}$ at $1\,\mathrm{Hz}$, $12.95\mathrm{M}$ params)}] (l1grp) {};
 \end{scope}
 
-% Arrows
+\node[lossbox, below=6mm of rope, xshift=-3mm, minimum width=30mm] (jepa) {\textbf{ST-JEPA Predictor}\\EMA ($\tau: .996{\to}.9995$)\\Block/Suffix Mask ($45\%$)};
+\node[lossbox, right=4.5mm of jepa, minimum width=32mm] (nce) {\textbf{Macro-Drop InfoNCE + VICReg}\\$p_{\mathrm{macro}}{=}0.75$, $\lambda_{\mathrm{nce}}{=}0.5$, $\lambda_{\mathrm{vc}}{=}0.05$\\Hard In-Match Negatives};
+\node[lossbox, below=3.5mm of jepa, minimum width=44mm] (recon) {\textbf{$S_5{\times}S_5$-Invariant State Recon ($\mathcal{L}_{\mathrm{recon}}$)}\\$157\mathrm{d}$ masked frame summaries ($\lambda_{\mathrm{rec}}{=}1.0$)};
+
+\node[l2box, right=9mm of pool, yshift=3.5mm, minimum width=27mm] (l2tr) {\textbf{Match Aggregator}\\GeM / MeanPool /\\Exploratory L2 Transf.};
+\node[l2box, below=3.5mm of l2tr, minimum width=27mm] (mqp) {\textbf{Match Emb. $\mathbf{Z}_m$}\\Team Fingerprinting\\(B3 + $S_5{\times}S_5$ Audit)};
+
+\begin{scope}[on background layer]
+  \node[fit=(l2tr)(mqp), draw=mobaGold!80!black, dashed, rounded corners=5pt, fill=mobaGold!5, inner sep=4.5pt, label={[font=\sffamily\scriptsize\bfseries, text=mobaGold!75!black]above:Match Aggregation (B3)}] (l2grp) {};
+\end{scope}
+
 \draw[arr] (in_h.east) -- (canon.west);
-\draw[arr] (in_g.east) -| ($(canon.west)+(-3mm,0)$) -- (canon.west);
-\draw[arr] (in_e.east) -| ($(rel.west)+(-3mm,0)$) -- (rel.west);
+\draw[arr] (in_g.east) -| ($(canon.west)+(-2.5mm,0)$) -- (canon.west);
+\draw[arr] (in_e.east) -| ($(rel.west)+(-2.5mm,0)$) -- (rel.west);
 \draw[arr] (in_m.east) -- (rel.west);
 \draw[arr] (canon.south) -- (rel.north);
 \draw[arr] (rel.east) -- (pma.west);
@@ -191,345 +166,280 @@ Crucially, by default \moba{} is \textbf{hero-agnostic}: hero identity IDs are o
 \draw[arr] (pool.south) -- (nce.north);
 \draw[arr] (pool.east) -- node[above, font=\scriptsize] {$\{\mathbf{z}_k\}$} (l2tr.west);
 \draw[arr] (l2tr.south) -- (mqp.north);
-
 \end{tikzpicture}
 }
-\caption{\textbf{Hierarchical \moba{} architecture.} Level~0 encodes each $1\,\mathrm{Hz}$ multimodal frame with exact $S_5 \times S_5$ intra-team permutation invariance and exact $\mathbb{Z}_2$ ($\tswap$) Radiant/Dire equivariance via team-relative canonicalization and Dual-Team PMA. Level~1 aggregates $30\,\mathrm{s}$ windows with a dual-mode causal/bidirectional RoPE Transformer pretrained via four calibrated SSL losses (ST-JEPA, Macro-Shortcut-Dropout InfoNCE, gentle VICReg, and $S_5 \times S_5$-invariant masked state reconstruction). Level~2 aggregates segment trajectories into match embeddings $\mathbf{Z}_m$ with dual time encoding and Multi-Query Attention Pooling.}
+\caption{\textbf{\moba{} architecture.} Level~0 enforces exact $S_5 \times S_5$ intra-team permutation invariance and exact $\mathbb{Z}_2$ ($\tswap$) Radiant/Dire equivariance via team-relative canonicalization and shared Dual-Team PMA. Level~1 aggregates $30\,\mathrm{s}$ windows ($1\,\mathrm{Hz}$) via a dual-mode causal/bidirectional RoPE Transformer pretrained with four calibrated SSL losses. Match embeddings for B3 aggregate frozen $\{\mathbf{z}_k\}$ via GeM/MeanPool or an exploratory Level-2 Transformer.}
 \label{fig:architecture}
 \end{figure*}
 
 \subsection{Level 0: Exact $S_5 \times S_5$ \& $\mathbb{Z}_2$ ($\tswap$) \texttt{FrameEncoder}}
 \label{sec:level0}
 
-Let $\pi = (\pi_R, \pi_D) \in S_5 \times S_5$ denote any pair of independent permutations of the $5$ Radiant and $5$ Dire hero slots, and let $\tswap$ denote the involutive map-inversion operator that swaps Radiant and Dire slots, negates spatial coordinates $(x,y) \mapsto (-x,-y)$, velocities, signed river distance, map side, wave balance, and signed Radiant--Dire differentials, and swaps paired per-team global counters.
-To enforce exact invariance to $S_5 \times S_5$ and exact equivariance to $\tswap$ without data-dependent approximations, \texttt{FrameEncoder} ($d_0 = 256$, $3$ layers, $8$ heads) performs three algebraic steps (Figure~\ref{fig:architecture}):
-
-\paragraph{1. Team-Relative Canonicalization.}
-Assign each hero $i \in \{0..9\}$ a team sign $s_i = -1$ for Radiant and $s_i = +1$ for Dire.
-Every world-space signed channel of hero $i$ is multiplied by $s_i$, signed global differentials are multiplied by $-s_i$, and paired global counters $(g_R, g_D)$ are ordered as $(g_{\mathrm{own}}, g_{\mathrm{enemy}})$ per hero.
-Because $\tswap$ flips both the underlying coordinate sign and the hero's team sign $s_i$, the resulting per-hero input tensor $\tilde{\mathbf{h}}_i \in \mathbb{R}^{88}$ is strictly invariant to $\tswap$ up to slot exchange.
-Pairwise geometric hero-hero edges $\mathbf{e}_{ij}^{\mathrm{geo}} = [\mathbb{I}(s_i s_j > 0),\, d_{ij},\, e^{-d_{ij}/0.12},\, e^{-d_{ij}/0.35},\, \cos(\mathbf{v}_i, \mathbf{p}_j - \mathbf{p}_i)]$ are concatenated with $\mathbf{E}_{t,ij}^{\mathrm{cl}}$ ($9\mathrm{d}$ total), and map tokens are canonicalized into side-invariant node features ($12\mathrm{d}$) plus $\tswap$-invariant hero-to-map relative biases ($5\mathrm{d}$).
-
-\paragraph{2. Edge-Biased Relational Blocks.}
-Each of the $3$ relational layers updates hero embeddings $\mathbf{h} \in \mathbb{R}^{10 \times d_0}$ via: (i)~edge-biased multi-head hero-hero self-attention incorporating both additive logit bias $\psi_b(\mathbf{e}_{ij})$ and value injection $\psi_v(\mathbf{e}_{ij})$, implemented via batched matrix multiplication $\mathrm{matmul}(\mathbf{A}_h, \mathbf{V}_h) + \mathrm{matmul}(\mathbf{A}_h^{\mathrm{unsq}}, \mathbf{E}_h^v)$ to keep memory linear in hero count; (ii)~hero-to-map cross-attention biased by hero-map geometry and masked over inactive tokens; and (iii)~a Pre-LN SwiGLU feed-forward network~\cite{shazeer2020glu}.
-No positional encoding over hero indices is ever added, guaranteeing $S_5 \times S_5$ equivariance of the 10 hero states.
-
-\paragraph{3. Dual-Team PMA and Equivariant Readout.}
-A single parameter-shared Pooling by Multihead Attention module~\cite{lee2019settransformer} ($2$ learnable seeds) pools Radiant heroes into $\mathbf{r}_R = \mathrm{PMA}(\mathbf{h}_{0:5})$ and Dire heroes into $\mathbf{r}_D = \mathrm{PMA}(\mathbf{h}_{5:10})$.
-By construction, $\mathbf{r}_R(\tswap(X_t)) \equiv \mathbf{r}_D(X_t)$ and $\mathbf{r}_D(\tswap(X_t)) \equiv \mathbf{r}_R(X_t)$, yielding exact symmetric and bias-free antisymmetric team readouts:
-\begin{equation}
-\label{eq:equiv}
-\mathbf{f}_t^{\mathrm{sym}} = \mathrm{LN}\!\left(\tfrac{1}{2}(\mathbf{r}_R + \mathbf{r}_D)\right), \qquad
-\mathbf{f}_t^{\mathrm{diff}} = \frac{\mathbf{r}_R - \mathbf{r}_D}{\mathrm{RMS}(\mathbf{r}_R - \mathbf{r}_D) + \varepsilon},
-\end{equation}
-which satisfy $\mathbf{f}_t^{\mathrm{sym}}(\tswap(X_t)) \equiv +\mathbf{f}_t^{\mathrm{sym}}(X_t)$ and $\mathbf{f}_t^{\mathrm{diff}}(\tswap(X_t)) \equiv -\mathbf{f}_t^{\mathrm{diff}}(X_t)$ algebraically.
-Concatenating $[\mathbf{f}_t^{\mathrm{sym}},\, \mathbf{f}_t^{\mathrm{diff}},\, \bar{\mathbf{r}}_t^{\mathrm{map}},\, \mathbf{g}_t^{\mathrm{sym}}]$ and projecting to $\mathbb{R}^{d_0}$ yields frame representation $\mathbf{f}_t$.
+Let $\pi = (\pi_R, \pi_D) \in S_5 \times S_5$ permute the $5$ Radiant and $5$ Dire hero slots independently, and let $\tswap$ swap Radiant/Dire slots while negating world coordinates $(x,y) \mapsto (-x,-y)$, velocities, signed river distance, map side, wave balance, and signed Radiant--Dire differentials.
+\texttt{FrameEncoder} ($d_0=256$, $3$ layers, $8$ heads; Fig.~\ref{fig:architecture}) guarantees both symmetries algebraically:
+\begin{enumerate}
+    \item \textbf{Team-Relative Canonicalization:} Assigning team sign $s_i=-1$ (Radiant) and $s_i=+1$ (Dire), signed hero channels are multiplied by $s_i$, signed globals by $-s_i$, and paired team counters ordered as $(g_{\mathrm{own}}, g_{\mathrm{enemy}})$ per hero. Pairwise geometric edges $[\mathbb{I}(s_i s_j>0), d_{ij}, e^{-d_{ij}/0.12}, e^{-d_{ij}/0.35}, \cos(\mathbf{v}_i, \mathbf{p}_j-\mathbf{p}_i)]$ concatenate with $\mathbf{E}_{t,ij}^{\mathrm{cl}}$ ($9\mathrm{d}$); map tokens use side-invariant features ($12\mathrm{d}$) plus $\tswap$-invariant hero-to-map biases ($5\mathrm{d}$).
+    \item \textbf{Edge-Biased Relational Blocks:} Three layers perform edge-biased hero-hero attention (additive logit bias + value injection via batched matmul), hero$\leftarrow$map cross-attention masked over inactive tokens, and Pre-LN SwiGLU~\cite{shazeer2020glu}, with zero hero-index positional encodings.
+    \item \textbf{Dual-Team PMA Readout:} One parameter-shared PMA~\cite{lee2019settransformer} ($2$ seeds) pools $\mathbf{r}_R = \mathrm{PMA}(\mathbf{h}_{0:5})$ and $\mathbf{r}_D = \mathrm{PMA}(\mathbf{h}_{5:10})$, giving $\mathbf{r}_R(\tswap(X_t)) \equiv \mathbf{r}_D(X_t)$ and exact symmetric/antisymmetric vectors:
+    \begin{align}
+    \mathbf{f}_t^{\mathrm{sym}} &= \mathrm{LN}\!\left(\tfrac{1}{2}(\mathbf{r}_R + \mathbf{r}_D)\right), \nonumber \\
+    \mathbf{f}_t^{\mathrm{diff}} &= \frac{\mathbf{r}_R - \mathbf{r}_D}{\mathrm{RMS}(\mathbf{r}_R - \mathbf{r}_D) + \varepsilon}.
+    \end{align}
+    Concatenating $[\mathbf{f}_t^{\mathrm{sym}}, \mathbf{f}_t^{\mathrm{diff}}, \bar{\mathbf{r}}_t^{\mathrm{map}}, \mathbf{g}_t^{\mathrm{sym}}]$ projects to $\mathbf{f}_t \in \mathbb{R}^{d_0}$.
+\end{enumerate}
 
 \subsection{Level 1: Dual-Mode \texttt{SegmentEncoder} and Hybrid SSL}
 \label{sec:level1}
 
-Given a $W = 30\,\mathrm{s}$ window $\mathbf{f}_{1:W} \in \mathbb{R}^{W \times d_0}$ (stride $15\,\mathrm{s}$), \texttt{SegmentEncoder} ($d_1 = 384$, $4$ layers, $8$ heads, SwiGLU) applies a $1\mathrm{D}$ convolutional stem ($k=3$) followed by RoPE Transformer blocks~\cite{su2024roformer}.
-To support both offline retrieval and strict real-time forecasting with a single shared backbone, we introduce \textbf{Dual-Mode Causal/Bidirectional Training}: during SSL pretraining, each batch samples causal mode with probability $p_{\mathrm{causal}} = 0.35$ (left-only convolution padding $(2,0)$, causal SDPA mask, readout at final token $\mathbf{z}_k = \mathbf{u}_W$) and bidirectional mode otherwise (symmetric padding $(1,1)$, full attention, attentive pooling $\mathbf{z}_k = \sum_{t=1}^W \alpha_t \mathbf{u}_t$).
-In causal mode, output at time $t$ depends mathematically only on $X_{1:t}$ (zero future leakage).
-
-Our final v3 self-supervised pretraining objective combines four complementary terms:
+Given $W=30\,\mathrm{s}$ frames $\mathbf{f}_{1:W}$ (stride $15\,\mathrm{s}$), \texttt{SegmentEncoder} ($d_1=384$, $4$ RoPE layers, $8$ heads) applies a $k=3$ 1D ConvStem and Transformer blocks.
+During pretraining, each batch samples \textbf{strictly causal mode} with $p_{\mathrm{causal}}=0.35$ (left-only padding $(2,0)$, causal SDPA, readout $\mathbf{z}_k = \mathbf{u}_W$, zero future leakage) and bidirectional mode otherwise (symmetric padding $(1,1)$, attentive pooling).
+Our v3 SSL objective ($12{,}951{,}229$ trainable parameters) optimizes:
 \begin{equation}
-\label{eq:loss}
 \mathcal{L} = \lambda_{\mathrm{jepa}}\mathcal{L}_{\mathrm{JEPA}} + \lambda_{\mathrm{nce}}\mathcal{L}_{\mathrm{NCE}} + \lambda_{\mathrm{vc}}\mathcal{L}_{\mathrm{VC}} + \lambda_{\mathrm{rec}}\mathcal{L}_{\mathrm{recon}},
 \end{equation}
-with $\lambda_{\mathrm{jepa}}=1.0$, $\lambda_{\mathrm{nce}}=0.5$, $\lambda_{\mathrm{vc}}=0.05$, and $\lambda_{\mathrm{rec}}=1.0$:
-\begin{enumerate}
-    \item \textbf{ST-JEPA ($\mathcal{L}_{\mathrm{JEPA}}$):} Following \citet{assran2023ijepa}, we mask $45\%$ of frames via either two contiguous blocks or a contiguous suffix ($p_{\mathrm{suffix}} = 0.50$, forcing short-horizon forecasting). A lightweight $2$-layer latent predictor predicts $\ell_2$-normalized target embeddings produced by an EMA teacher (cosine momentum $0.996 \to 0.9995$) solely on masked indices.
-    \item \textbf{Macro-Shortcut-Dropout InfoNCE ($\mathcal{L}_{\mathrm{NCE}}$):} Each batch samples $32$ matches $\times\, 4$ segments ($B=128$). Positive pairs are generated by temporal jitter ($\pm 5\,\mathrm{s}$), spatial noise ($\sigma=0.025$), map/event channel dropout ($25\%$), and $\tswap$ augmentation. Crucially, to block the \emph{match-identity shortcut} where views from the same match share identical game clock and gold lead, we apply \textbf{Macro-Shortcut Dropout} ($p_{\mathrm{macro}} = 0.75$), randomly zeroing global clock/net-worth/XP channels on contrastive views while preserving distant same-match segments ($\ge 60\,\mathrm{s}$ apart) as hard negatives and masking nearby segments ($<60\,\mathrm{s}$) as false negatives ($\tau = 0.10$).
-    \item \textbf{Calibrated VICReg ($\mathcal{L}_{\mathrm{VC}}$):} Variance and off-diagonal covariance regularization~\cite{bardes2022vicreg} weighted gently at $\lambda_{\mathrm{vc}} = 0.05$ prevents dimensional collapse without injecting white noise (Section~\ref{sec:ssl_diag}).
-    \item \textbf{$S_5 \times S_5$-Invariant State Reconstruction ($\mathcal{L}_{\mathrm{recon}}$):} A linear head on the ST-JEPA predictor output reconstructs $157\mathrm{d}$ permutation-invariant per-frame state summaries (global context $24\mathrm{d}$, Radiant/Dire mean hero vectors $128\mathrm{d}$, Radiant/Dire spatial dispersion $\sigma_x, \sigma_y$ $4\mathrm{d}$, active map fraction $1\mathrm{d}$) over masked frames, anchoring high-frequency tactical dynamics (building damage, spell bursts, wave positions) in the latent space.
-\end{enumerate}
-Total Stage~1 trainable parameter count is $12{,}951{,}229$ ($12.95\mathrm{M}$).
-
-\subsection{Level 2: \texttt{MatchEncoder}}
-\label{sec:level2}
-For full-match characterization (Benchmark~3), \texttt{MatchEncoder} ($d_2 = 384$, $4$ RoPE layers, $8$ heads) ingests frozen Level-1 segment trajectories $\{\mathbf{z}_k\}_{k=1}^{M_m}$, adds a dual time encoding (4 Fourier features of absolute time plus relative progress $t_k/T_m$), and summarizes the match via Multi-Query Attention Pooling ($Q=4$) into $\mathbf{Z}_m \in \mathbb{R}^{384}$, trained with segment-level ST-JEPA, match-level InfoNCE, and VICReg.
+with $(\lambda_{\mathrm{jepa}}, \lambda_{\mathrm{nce}}, \lambda_{\mathrm{vc}}, \lambda_{\mathrm{rec}}) = (1.0, 0.5, 0.05, 1.0)$:
+(1)~\textbf{ST-JEPA} masks $45\%$ of frames via two contiguous blocks or a suffix ($p_{\mathrm{suffix}}=0.50$) and predicts $\ell_2$-normalized EMA targets ($\tau: 0.996 \to 0.9995$);
+(2)~\textbf{Macro-Shortcut-Dropout InfoNCE} ($32$ matches $\times\,4$ segments, $\tau=0.10$) builds positive pairs via $\pm 5\,\mathrm{s}$ jitter, $\sigma=0.025$ spatial noise, $25\%$ map/event drop, $\tswap$, and \textbf{Macro-Shortcut Dropout} ($p_{\mathrm{macro}}=0.75$ zeroing clock/net-worth/XP on contrastive views) while using distant same-match windows ($\ge 60\,\mathrm{s}$) as hard negatives and masking nearby windows ($<60\,\mathrm{s}$);
+(3)~\textbf{Calibrated VICReg} ($\lambda_{\mathrm{vc}}=0.05$) prevents collapse without injecting white noise (Section~\ref{sec:ssl_diag}); and
+(4)~\textbf{$S_5 \times S_5$-Invariant State Reconstruction ($\mathcal{L}_{\mathrm{recon}}$)} reconstructs $157\mathrm{d}$ permutation-invariant per-frame summaries (global $24\mathrm{d}$, team hero means $128\mathrm{d}$, team spatial stds $4\mathrm{d}$, active map fraction $1\mathrm{d}$) over masked frames.
+For full-match Team Fingerprinting (B3), we compare training-free aggregation over frozen $\{\mathbf{z}_k\}$ (MeanPool, Mean+Std, signed GeM $p=3$, Sinkhorn OT~\cite{baouan2025optimal}) against an exploratory 4-layer Level-2 \texttt{MatchEncoder} with dual Fourier/relative time encoding and Multi-Query Pooling ($Q=4$).
 
 % ============================================================================
 \section{Experimental Setup and Governance}
 \label{sec:setup}
 
-\subsection{Corpus, Two-Clock PAVA ETL, and Zero-Leakage Splits}
+\subsection{Corpus, Two-Clock PAVA ETL, and Patch Shift Audit}
 \label{sec:data}
 
-We build upon the public professional \emph{Dota~2} replay corpus \texttt{dota2-pro-replay-event-dumps-741-740} ($15{,}019$ \texttt{.jsonl.zst} event dumps, $28.4\,\mathrm{GB}$, spanning December~15, 2025 to August~10, 2026), which crosses a major gameplay patch boundary between \textbf{Patch~7.40} and \textbf{Patch~7.41} at \texttt{2026-03-24 07:10:53 UTC}.
-Leagues are deterministically stratified into \texttt{core\_pro} ($4{,}325$ matches: $1{,}379$ Tier-1 LAN + $2{,}946$ Tier-2 Pro), \texttt{open\_national\_qualifier} ($621$), and \texttt{excluded} amateur/unclassified matches ($10{,}073$).
+We use the public \texttt{dota2-pro-replay-event-dumps-741-740} corpus ($15{,}019$ \texttt{.jsonl.zst} dumps, Dec~2025--Aug~2026) spanning the \textbf{Patch~7.40 $\to$ 7.41} boundary (\texttt{2026-03-24 07:10:53 UTC}).
+Leagues stratify into \texttt{core\_pro} ($4{,}325$: $1{,}379$ Tier-1 LAN + $2{,}946$ Tier-2 Pro), \texttt{open\_national\_qualifier} ($621$), and \texttt{excluded} amateur/unclassified matches ($10{,}073$).
+To handle frequent administrative pauses, we extract $(\text{demo\_tick}, \text{game\_clock})$ anchors from \texttt{chatevent} records, fit monotonic pause offsets via Pool-Adjacent-Violators (PAVA), match combat-log hero names to \texttt{pid 0..9} via per-team minimum-cost linear assignment, and audit every match against independent death-count increments (quarantining $>1.0\,\mathrm{s}$ error).
+Across $4{,}946$ pro/qualifier replays (\texttt{pro\_v1}), ETL accepts $4{,}673$ ($94.5\%$, $14{,}008{,}194$ $1\,\mathrm{Hz}$ \texttt{float16} frames, $3{,}060$ paused matches, $p_{99}$ death error $=0.9999\,\mathrm{s}$, zero NaNs).
 
-\paragraph{Two-Clock PAVA Pause Alignment.}
-Raw \emph{Dota~2} event streams mix demo-tick timestamps (which keep advancing during administrative pauses) with game-clock timestamps.
-We extract paired $(\text{demo\_tick}, \text{game\_clock})$ anchors from \texttt{chatevent} messages, refine monotonic pause-offset trajectories via Pool-Adjacent-Violators isotonic regression (PAVA), map all $10$ combat-log hero strings to \texttt{pid 0..9} via per-team minimum-cost linear assignment on cumulative last hits, deaths, and max HP (requiring no static hero lookup table), and independently audit alignment accuracy by comparing frame-state \texttt{Deaths} increments against \texttt{DOTA\_COMBATLOG\_DEATH} timestamps.
-Matches exceeding $1.0\,\mathrm{s}$ maximum death-timing discrepancy are quarantined automatically.
-Across the $4{,}946$ pro/qualifier replays (\texttt{pro\_v1}), ETL accepts $4{,}673$ matches ($94.5\%$, $14{,}008{,}194$ $1\,\mathrm{Hz}$ \texttt{float16} frames including $3{,}060$ paused matches, $p_{99}$ death error $= 0.9999\,\mathrm{s}$, max $= 1.0\,\mathrm{s}$, zero NaNs/Infs).
+All splits partition by \texttt{series\_group\_id} ($0\%$ overlap, manifest SHA-256 \texttt{f13c465f63d5}).
+Our cross-patch split (\texttt{split\_b\_cross\_patch}, \texttt{core\_pro}) trains on Patch~7.40 (\texttt{train}: $1{,}668$), validates on later Patch~7.40 (\texttt{val}: $416$, $189$ series, $48.4\,\mathrm{h}$ gap), and locks Patch~7.41 (\texttt{test}: $1{,}890$, $1{,}018$ series, $61.8\,\mathrm{h}$ gap).
+Stage~0 passes all algebraic and H100 checks before training (Table~\ref{tab:stage0}).
+Model development occurred strictly on Patch~7.40 \texttt{val}; the pre-registered \texttt{seed=0} checkpoints touched Patch~7.41 \texttt{test} \textbf{once} in Stage~4 (\texttt{test\_eval\_audit.log}, commit \texttt{8329d61}).
 
-\paragraph{Strict Cross-Patch Split and Locked Test Protocol.}
-All splits group matches by \texttt{series\_group\_id} so games from the same Bo3/Bo5 series never cross partitions ($0\%$ match/series leakage, frozen in \texttt{splits\_manifest.json}, SHA-256 \texttt{f13c465f63d5}).
-Our primary cross-patch benchmark (\texttt{split\_b\_cross\_patch}, \texttt{core\_pro}) trains exclusively on Patch~7.40 (\texttt{train}: $1{,}668$ accepted matches), validates exclusively on chronologically later Patch~7.40 (\texttt{val}: $416$ matches, $189$ series, $48.35\,\mathrm{h}$ temporal buffer), and locks unseen Patch~7.41 (\texttt{test}: $1{,}890$ accepted matches, $1{,}018$ series, $61.84\,\mathrm{h}$ buffer).
-Every architectural choice, loss weight, and ablation was developed strictly on Patch~7.40 \texttt{val}; Patch~7.41 \texttt{test} was touched \textbf{exactly once} per frozen arm in Stage~4, recorded in an immutable audit log (\texttt{test\_eval\_audit.log}, commit \texttt{8329d61}).
+\vspace{3pt}\noindent\textit{Quantifying Patch 7.40 $\to$ 7.41 Distribution Shift:}
+Label-free corpus diagnostics confirm substantial cross-patch shift: hero-pick Jensen--Shannon distance rises from $0.233$ intra-patch (\texttt{train} vs.\ \texttt{val} 7.40) to $0.327$ (\texttt{train} 7.40 vs.\ \texttt{test} 7.41) and $0.368$ (\texttt{val} 7.40 vs.\ \texttt{test} 7.41).
+Mean match length lengthens by $+6.55\,\mathrm{min}$ ($46.3 \to 50.8 \to 52.8\,\mathrm{min}$), Radiant win rate increases ($51.4\% \to 56.0\%$ from \texttt{val} to \texttt{test}), and $25$-minute $3\mathrm{k}$-gold snowball conversion increases from $88.2\%$ to $93.0\%$---explaining why macro win prediction becomes slightly easier in 7.41 even as tactical hero compositions shift strongly.
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Dataset partitions and Stage~0 verification gate.} All splits enforce zero series overlap and chronological buffers; mathematical symmetries and H100 determinism pass prior to any training.}
+\caption{Dataset partitions and Stage~0 mathematical/GPU verification gate.}
 \label{tab:stage0}
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{3.2pt}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}l r r l@{}}
 \toprule
-\textbf{Partition / Check} & \textbf{Matches} & \textbf{Metric / Scope} & \textbf{Status} \\
+\textbf{Partition / Verification Check} & \textbf{Matches} & \textbf{Metric / Scope} & \textbf{Status} \\
 \midrule
-\texttt{split\_b} Train (Patch 7.40) & 1,668 & Core Pro (accepted) & Frozen \\
-\texttt{split\_b} Val (Patch 7.40) & 416 & 189 series, 48.4\,h gap & Dev only \\
+\texttt{split\_b} Train / Val (Patch 7.40) & 1,668 / 416 & Core Pro, 48.4\,h gap & Dev only \\
 \texttt{split\_b} Test (Patch 7.41) & 1,890 & 1,018 series, 61.8\,h gap & Locked $1\times$ \\
 \texttt{pro\_v1} Materialized ETL & 4,673 & 14.01M 1\,Hz frames & $94.5\%$ acc. \\
 \midrule
-Exact $S_5 \times S_5$ Invariance & --- & Max $|\Delta| = 4.43{\times}10^{-6}$ & \textbf{PASS} \\
-Exact $\mathbb{Z}_2$ ($\tswap$) Equivariance & --- & Sym $7.15{\times}10^{-7}$ / Diff $9.48{\times}10^{-6}$ & \textbf{PASS} \\
+Exact $S_5 \times S_5$ / $\mathbb{Z}_2$ ($\tswap$) & --- & $4.43{\times}10^{-6}$ / $7.15{\times}10^{-7}$, $9.48{\times}10^{-6}$ & \textbf{PASS} \\
 Strict Online Causality & --- & Future leakage $= 0.0$ & \textbf{PASS} \\
-H100 Bitwise Repeatability & --- & 0 differing tensors, 0 NaNs & \textbf{PASS} \\
-H100 Throughput / VRAM & --- & 537.1 seg/s, 11.57\,GB (0.1\% I/O) & \textbf{PASS} \\
+H100 Determinism \& Throughput & --- & 0 diff tensors, 537 seg/s, 11.6\,GB & \textbf{PASS} \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-\subsection{Evaluation Benchmarks and Baselines}
+\subsection{Benchmarks and Baselines}
 \label{sec:benchmarks}
 
-We evaluate frozen embeddings across five standardized benchmarks (with $2{,}000$-resample series-clustered bootstrap $95\%$ CIs):
-\begin{itemize}
-    \item \textbf{B1 — Dual-Mode Tactical Moment Retrieval:} Queries $30\,\mathrm{s}$ windows belonging to $6$ deterministic tactical archetypes (\emph{Smoke Gank}, \emph{Roshan Contest}, \emph{High-Ground Siege}, \emph{Major Teamfight}, \emph{Early Laning Dive}, \emph{Split-Push Trade}) against cross-series positives and $5\times$ neutral distractors ($28{,}314$ queries on \texttt{val}; $127{,}840$ on Patch~7.41 \texttt{test}). We report both \textbf{Full-Stream} and \textbf{Event-Tag-Masked} modes (where explicit trigger channels---Aegis, smoke buff/usage, building damage---are zeroed out at inference to verify genuine kinematic/spatial understanding rather than tag lookup).
-    \item \textbf{B2 — Noise Robustness:} Retrieval of $800$ corrupted queries from a $4{,}000$-window gallery across three severities of temporal frame drop (up to $60\%$), spatial jitter (up to $600$ map units), temporal shift ($\pm 10\,\mathrm{s}$), and full map-modality dropout.
-    \item \textbf{B3 — Team Style Fingerprinting + Linear CKA:} Cross-series retrieval of same-team matches (\texttt{B3a}), confounder-controlled retrieval restricting negatives to similar draft/economy matches (\texttt{B3b}), Linear CKA~\cite{kornblith2019cka} against draft/economy confounders, and our novel \textbf{$S_5 \times S_5$ Lobby Slot-Order Audit}.
-    \item \textbf{B4 — Causal Linear Probes (Live Deployment):} Strictly causal embeddings evaluated via $\ell_2$-regularized logistic/ridge probes (tuned on a chronological internal series split) on: \textbf{B4a} in-match Win Probability at $5$-minute marks ($100\%$ and $10\%$ training series; NLL, Brier, AUROC, ECE); \textbf{B4b} Short-Horizon VAEP~\cite{decroos2019vaep} predicting $8$ binary objective outcomes (Radiant/Dire tower, barracks, Roshan, multi-kill) plus $\Delta\text{NetWorth}$ over the next $60\,\mathrm{s}$ ($189{,}238$ eval windows on \texttt{test}); and \textbf{B4c} Early Teamfight Outcome at $k \in \{0, 3, 5\}\,\mathrm{s}$ after engagement onset ($29{,}684$ eval points on \texttt{test}).
-    \item \textbf{B5a — Label Efficiency:} B4a and B4b probes trained on $\{1\%, 5\%, 10\%, 25\%, 100\%\}$ of training series.
-\end{itemize}
+All evaluations report series-clustered bootstrap $95\%$ CIs ($2{,}000$ resamples):
+\textbf{B1 (Dual-Mode Retrieval)} queries $6$ deterministic archetypes (\emph{Smoke Gank}, \emph{Roshan Contest}, \emph{High-Ground Siege}, \emph{Major Teamfight}, \emph{Early Laning Dive}, \emph{Split-Push Trade}) against cross-series positives and $5\times$ neutral distractors ($28{,}314$ queries on \texttt{val}; $127{,}840$ on Patch~7.41 \texttt{test}) in both \textbf{Full-Stream} and \textbf{Event-Tag-Masked} modes (zeroing Aegis, smoke, building-damage, and Roshan/tower triggers);
+\textbf{B2 (Noise Robustness)} retrieves $800$ corrupted queries from $4{,}000$ windows;
+\textbf{B3 (Team Fingerprinting)} evaluates cross-series (\texttt{B3a}), confounder-controlled (\texttt{B3b}), Linear CKA~\cite{kornblith2019cka}, and our \textbf{$S_5 \times S_5$ Lobby Slot-Order Audit};
+\textbf{B4 (Causal Probes)} evaluates strictly causal embeddings via $\ell_2$-regularized linear/ridge probes tuned on a chronological internal series split: \textbf{B4a} WinProb at $5$-min marks ($100\%/10\%$ series), \textbf{B4b} Short-Horizon VAEP ($8$ objectives + $\Delta\text{NW}_{60\mathrm{s}}$, $189{,}238$ test points), and \textbf{B4c} Early Teamfight Outcome at $k\in\{0,3,5\}\,\mathrm{s}$ ($29{,}684$ test points); and
+\textbf{B5a} sweeps $\{1\%,5\%,10\%,25\%,100\%\}$ training series.
 
-\paragraph{Baselines.}
-We compare against: (1)~\textbf{Confounder controls} (\texttt{Draft-Only}, \texttt{Duration+Score}, \texttt{Economy-Only}); (2)~\textbf{Supervised LightGBM}~\cite{ke2017lightgbm} on $267\mathrm{d}$ engineered tabular window aggregates at both $1/60\,\mathrm{Hz}$ (\texttt{LGBM 1/60\,Hz}) and $1\,\mathrm{Hz}$ (\texttt{LGBM 1\,Hz}, with StandardScaler+PCA for B1 retrieval); and (3)~\textbf{\flatmae{}} ($19.90\mathrm{M}$ parameters: $6$-layer, $d=512$ RoPE Transformer concatenating hero slots in fixed \texttt{pid 0..9} order with $45\%$ contiguous masked MSE reconstruction~\cite{he2022mae} and $\tswap$ augmentation).
-All models train on a single NVIDIA H100 $80\,\mathrm{GB}$ GPU in \texttt{bf16} with AdamW~\cite{loshchilov2019adamw} ($\mathrm{lr}=3{\times}10^{-4}$, cosine decay, weight decay $0.05$, $35$ epochs for \moba{} v3 $\approx 7\,\mathrm{min}$ wall-clock).
+Baselines include: (1)~confounder controls (\texttt{Draft-Only}, \texttt{Duration+Score}, \texttt{Economy-Only}); (2)~\textbf{Tabular $1/60\,\mathrm{Hz}$ and $1\,\mathrm{Hz}$} ($267\mathrm{d}$ window aggregates: unsupervised StandardScaler+PCA($64\mathrm{d}$) for B1 and supervised LightGBM~\cite{ke2017lightgbm} for B4); and (3)~\textbf{\flatmae{}} ($19.90\mathrm{M}$: $6$-layer, $d=512$ RoPE Transformer over fixed \texttt{pid 0..9} with $45\%$ masked MSE~\cite{he2022mae} and $\tswap$, $25$ epochs), plus our parity control \textbf{\flatmae{}-Fair} ($20.31\mathrm{M}$: $35$ epochs, dual-mode $p_{\mathrm{causal}}=0.35$, flattened \texttt{edges\_cl}).
+All neural runs train in \texttt{bf16} on one H100 with AdamW~\cite{loshchilov2019adamw} ($\mathrm{lr}=3{\times}10^{-4}$, $35$ epochs for \moba{} v3 $\approx 7\,\mathrm{min}$).
 
 % ============================================================================
 \section{Experimental Results}
 \label{sec:results}
 
-\subsection{Zero-Shot Cross-Patch Generalization (Locked Patch 7.41)}
+\subsection{Locked Cross-Patch Confirmation (Patch 7.40 $\to$ 7.41)}
 \label{sec:stage4}
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{Stage~4 Locked Confirmatory Evaluation: Zero-shot cross-patch transfer (Patch~7.40 $\to$ Patch~7.41).} Evaluated exactly once on $1{,}890$ unseen Core Pro Patch~7.41 matches ($1{,}018$ series; $127{,}840$ B1 queries; $14{,}685$ B4a, $189{,}238$ B4b, and $29{,}684$ B4c evaluation points). Neural models use \emph{frozen} backbones with linear probes; LightGBM models are fully supervised per task. Best neural result is \underline{underlined}; best overall is \textbf{bold}.}
+\caption{\textbf{Stage~4 Locked Confirmatory Evaluation (Patch~7.40 $\to$ 7.41).} Auto-generated from verified JSONs ($1{,}890$ unseen matches, $127{,}840$ B1 queries, $14{,}685$ B4a, $189{,}238$ B4b, $29{,}684$ B4c points). Tabular rows use \emph{unsupervised} PCA($64\mathrm{d}$) for B1 and \emph{supervised} LightGBM for B4; neural rows use \emph{frozen} backbones + linear probes. Best neural is \underline{underlined}; best overall is \textbf{bold}.}
 \label{tab:stage4}
-\setlength{\tabcolsep}{3.5pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}l cc cc ccc ccc cc ccc@{}}
-\toprule
-& \multicolumn{2}{c}{\textbf{B1 Full}} & \multicolumn{2}{c}{\textbf{B1 Masked}} & \multicolumn{3}{c}{\textbf{B4a WinProb (100\%)}} & \multicolumn{3}{c}{\textbf{B4a WinProb (10\%)}} & \multicolumn{2}{c}{\textbf{B4b VAEP (100\%)}} & \multicolumn{3}{c}{\textbf{B4c Teamfight AUROC}} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}\cmidrule(lr){12-13}\cmidrule(lr){14-16}
-\textbf{Model (Trained on 7.40)} & R@5$\uparrow$ & NDCG$\uparrow$ & R@5$\uparrow$ & NDCG$\uparrow$ & NLL$\downarrow$ & Brier$\downarrow$ & AUC$\uparrow$ & NLL$\downarrow$ & AUC$\uparrow$ & ECE$\downarrow$ & AUPRC$\uparrow$ & RMSE$\downarrow$ & $k{=}0\mathrm{s}\uparrow$ & $k{=}3\mathrm{s}\uparrow$ & $k{=}5\mathrm{s}\uparrow$ \\
-\midrule
-Draft-Only (Confounder) & .296 & .109 & .296 & .109 & .998 & .315 & .531 & 1.115 & .543 & .286 & .071 & .340 & .522 & .522 & .522 \\
-Duration+Score (Conf.) & .489 & .118 & .503 & .116 & .439 & .145 & .874 & .442 & .874 & .025 & .119 & .335 & .679 & .685 & .686 \\
-Economy-Only (Conf.) & .460 & .145 & .460 & .145 & .439 & .144 & .873 & .442 & .873 & .023 & .124 & .333 & .681 & .694 & .702 \\
-\midrule
-LightGBM 1/60\,Hz (Sup.) & .690 & .224 & .656 & .186 & .438 & .146 & .871 & .537 & .850 & .102 & .307 & .331 & .685 & .686 & .684 \\
-LightGBM 1\,Hz (Sup.) & \textbf{.872} & \textbf{.443} & \textbf{.761} & \textbf{.334} & \textbf{.431} & .144 & .876 & .548 & .853 & .110 & \textbf{.500} & \textbf{.320} & .712 & .730 & .745 \\
-\midrule
-\flatmae{} (19.9M, Frozen) & .624 & .186 & .601 & .175 & .454 & .151 & .867 & .547 & .819 & .074 & .399 & .327 & .717 & .735 & .748 \\
-\textbf{\moba{} v3 (12.95M)} & \underline{.779} & \underline{.293} & \underline{.719} & \underline{.252} & \underline{\textbf{.431}} & \underline{\textbf{.143}} & \underline{\textbf{.878}} & \underline{\textbf{.454}} & \underline{\textbf{.867}} & \underline{\textbf{.037}} & \underline{.440} & \underline{.325} & \underline{\textbf{.723}} & \underline{\textbf{.744}} & \underline{\textbf{.759}} \\
-\bottomrule
-\end{tabular}%
-}
+\setlength{\tabcolsep}{3.1pt}
+\resizebox{\textwidth}{!}{\input{tables/paper_stage4.tex}}
 \end{table*}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig1_cross_patch_741.pdf}
-\caption{\textbf{Zero-shot cross-patch performance on locked Patch~7.41 ($1{,}890$ unseen matches, $127.8\mathrm{k}$ B1 queries).} (a)~In the $10\%$-label regime, frozen \moba{} v3 achieves dramatically lower log-loss ($0.454$ vs.\ $0.548$) and $3\times$ better calibration ECE ($0.037$ vs.\ $0.110$) than supervised LightGBM $1\,\mathrm{Hz}$. (b)~\moba{} v3 leads all neural and tree baselines across every early teamfight horizon ($k \in \{0,3,5\}\,\mathrm{s}$). (c)~In Dual-Mode B1 retrieval, \moba{} v3 beats \flatmae{} by $+15.5\,\mathrm{pp}$ Full R@5 and $+11.8\,\mathrm{pp}$ Event-Tag-Masked R@5 with zero cross-patch degradation.}
+\includegraphics[width=0.98\textwidth]{figures/fig1_cross_patch_741.pdf}
+\caption{\textbf{Locked Patch~7.41 cross-patch results ($1{,}890$ matches).} (a)~At $10\%$ labels, frozen \moba{} v3 cuts B4a calibration ECE $3\times$ vs.\ supervised LightGBM $1\,\mathrm{Hz}$ ($0.037$ vs.\ $0.110$). (b)~\moba{} v3 leads all baselines on early teamfight prediction ($k\in\{0,3,5\}\,\mathrm{s}$). (c)~Dual-Mode B1 retrieval shows $+15.5\,\mathrm{pp}$ Full and $+11.8\,\mathrm{pp}$ Event-Tag-Masked R@5 over \flatmae{} with zero cross-patch drop.}
 \label{fig:stage4}
 \end{figure*}
 
-Table~\ref{tab:stage4} and Figure~\ref{fig:stage4} present our primary locked confirmatory results on Patch~7.41.
-Five conclusions stand out:
+Table~\ref{tab:stage4} and Fig.~\ref{fig:stage4} summarize locked Patch~7.41 transfer:
 \begin{enumerate}
-    \item \textbf{Dominant Neural Representation Quality:} With $35\%$ fewer parameters than \flatmae{} ($12.95\mathrm{M}$ vs.\ $19.90\mathrm{M}$), frozen \moba{} v3 wins on \emph{every single metric}: $+15.5\,\mathrm{pp}$ Full R@5 ($0.779$ vs.\ $0.624$), $+11.8\,\mathrm{pp}$ Event-Tag-Masked R@5 ($0.719$ vs.\ $0.601$), $-0.093$ B4a $10\%$ NLL ($0.454$ vs.\ $0.547$), $+4.1\,\mathrm{pp}$ B4b $100\%$ AUPRC ($0.440$ vs.\ $0.399$), $+7.5\,\mathrm{pp}$ B4b $10\%$ AUPRC ($0.386$ vs.\ $0.311$), and $+1.1\,\mathrm{pp}$ B4c $k{=}5\mathrm{s}$ AUROC ($0.759$ vs.\ $0.748$).
-    \item \textbf{\#1 Overall on In-Match Win Probability Under Patch Shift:} At $100\%$ labels, a linear probe on frozen \moba{} v3 achieves the best overall Brier score ($0.143$), AUROC ($0.878$), ECE ($0.025$), and tied-best NLL ($0.431$), edging out fully supervised \texttt{LGBM 1\,Hz} ($0.144$ / $0.876$ / $0.026$ / $0.431$) even though \texttt{LGBM 1\,Hz} led on Patch~7.40 \texttt{val} ($0.459$ vs.\ $0.472$ NLL)---demonstrating superior out-of-patch robustness.
-    \item \textbf{Massive Low-Label Calibration Gain:} At $10\%$ training series, \moba{} v3 reduces B4a NLL by $-0.094$ ($0.454$ vs.\ $0.548$), raises AUROC by $+1.4\,\mathrm{pp}$ ($0.867$ vs.\ $0.853$), cuts calibration ECE nearly $3\times$ ($0.037$ vs.\ $0.110$), and also beats \texttt{LGBM 1\,Hz} on $10\%$-label B4b $\Delta\text{NetWorth}$ forecasting ($\mathrm{RMSE}=0.328, R^2=0.050$ vs.\ $0.331, R^2=0.034$).
-    \item \textbf{\#1 Overall on Early Teamfight Outcome (B4c):} Capturing relational hero-hero positioning and $1\,\mathrm{Hz}$ spell/CC dynamics enables frozen \moba{} v3 to lead every horizon ($0.723 / 0.744 / 0.759$ AUROC at $k=0/3/5\,\mathrm{s}$), beating \texttt{LGBM 1\,Hz} by $+1.1$ to $+1.4\,\mathrm{pp}$ and \texttt{LGBM 1/60\,Hz} by $+7.5\,\mathrm{pp}$.
-    \item \textbf{Zero Cross-Patch Degradation on Retrieval:} Comparing Patch~7.40 \texttt{val} (Table~\ref{tab:dev_seeds}) to unseen Patch~7.41 \texttt{test}, \moba{} v3 actually \emph{improves} slightly on B1 Full R@5 ($0.768 \to 0.779$, $95\%$ CI $[0.776,0.782]$) and Event-Tag-Masked R@5 ($0.706 \to 0.719$, CI $[0.716,0.722]$), confirming that hero-agnostic kinematic representations transfer seamlessly across balance patches.
+    \item \textbf{\#1 Overall on Relational Combat Physics (B4c \& B4b Multikills):} Frozen \moba{} v3 leads every early teamfight horizon ($0.723/0.744/0.759$ AUROC at $k=0/3/5\,\mathrm{s}$), outperforming supervised LightGBM $1\,\mathrm{Hz}$ ($0.712/0.730/0.745$; disjoint $k{=}5\mathrm{s}$ Brier $95\%$ CIs: $[0.197, 0.202]$ vs.\ $[0.202, 0.207]$) and $1/60\,\mathrm{Hz}$ ($0.684$). Decomposing B4b by objective (Table~\ref{tab:b4b_subobj}) reveals a sharp physical split: frozen \moba{} \emph{beats} supervised LightGBM $1\,\mathrm{Hz}$ on \textbf{Multikills} at both $100\%$ ($0.380$ vs.\ $0.367$) and $10\%$ labels ($0.364$ vs.\ $0.328$, $+3.6\,\mathrm{pp}$), whereas axis-aligned trees lead on threshold-dominated structural targets (Roshan, barracks, towers).
+    \item \textbf{Dominant Neural Representation vs.\ \flatmae{}:} With $35\%$ fewer parameters ($12.95\mathrm{M}$ vs.\ $19.90\mathrm{M}$), \moba{} v3 beats \flatmae{} by $+15.5\,\mathrm{pp}$ Full R@5, $+11.8\,\mathrm{pp}$ Masked R@5, $-0.093$ B4a $10\%$ NLL, $+4.1\,\mathrm{pp}$ B4b $100\%$ AUPRC ($+7.5\,\mathrm{pp}$ at $10\%$), and $+1.1\,\mathrm{pp}$ B4c $k{=}5\mathrm{s}$. We note transparently that \flatmae{} retains a slight edge in long-tail Masked mAP ($0.124$ vs.\ $0.116$).
+    \item \textbf{WinProb (B4a) Calibration and Honest Macro Bounds:} At $100\%$ labels, frozen \moba{} v3 ties supervised LightGBM $1\,\mathrm{Hz}$ statistically ($0.431$ NLL, Brier $0.143 [0.136, 0.150]$ vs.\ $0.144 [0.137, 0.151]$, AUROC $0.878$ vs.\ $0.876$). At $10\%$ labels, simple low-variance macro confounders (\texttt{Duration+Score} $0.443$ NLL, \texttt{Economy-Only} $0.449$) remain strongest in NLL/AUROC, while \moba{} v3 achieves the \textbf{best overall calibration ECE ($0.037$)}---$3\times$ lower than default LightGBM $1\,\mathrm{Hz}$ ($0.110$)---and beats LightGBM $1\,\mathrm{Hz}$ on $10\%$-label $\Delta\text{NW}_{60\mathrm{s}}$ ($R^2=0.050$ vs.\ $0.034$).
+    \item \textbf{Zero Cross-Patch Retrieval Degradation:} From Patch~7.40 \texttt{val} to unseen Patch~7.41 \texttt{test}, \moba{} v3 shows zero drop on B1 Full R@5 ($0.768 \to 0.779$, CI $[0.776,0.782]$) and Masked R@5 ($0.706 \to 0.719$, CI $[0.716,0.722]$).
 \end{enumerate}
 
-\subsection{Label Efficiency (B5a) and Noise Robustness (B2)}
-\label{sec:b5_b2}
+\begin{table}[t]
+\centering
+\caption{Physical split inside B4b VAEP on locked Patch~7.41: frozen \moba{} v3 beats supervised LightGBM $1\,\mathrm{Hz}$ on relational \textbf{Multikills} while trees lead structural thresholds.}
+\label{tab:b4b_subobj}
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{\input{tables/paper_b4b_subobj.tex}}
+\end{table}
+
+\subsection{Baseline Fairness, Probing Diagnostics, and B1/B2 Audits}
+\label{sec:fairness}
+
+\begin{table}[t]
+\centering
+\caption{Baseline fairness controls and nonlinear probing diagnostics on Patch~7.40 \texttt{val} (auto-generated from verified JSONs).}
+\label{tab:fairness}
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\columnwidth}{!}{\input{tables/paper_fairness.tex}}
+\end{table}
+
+To address potential baseline confounding without touching the locked test protocol, Table~\ref{tab:fairness} reports four controlled diagnostics on Patch~7.40 \texttt{val}:
+(1)~\textbf{Parity-Matched \flatmae{}-Fair ($20.31\mathrm{M}$, $35$ ep, $p_{\mathrm{causal}}=0.35$, flattened \texttt{edges\_cl}):} matching training budget, causal alignment, and combat-log access barely moves \flatmae{} ($0.410$ vs.\ $0.413$ B4b; $0.594$ vs.\ $0.603$ B4a $10\%$), leaving \moba{} v3 ahead by $+9.6\,\mathrm{pp}$ B1M R@5, $-0.090$ B4a $10\%$ NLL, $+5.1\,\mathrm{pp}$ B4b, and $+1.9\,\mathrm{pp}$ B4c---confirming that gains stem from $S_5 \times S_5 \times \mathbb{Z}_2$ relational inductive bias and hybrid SSL.
+(2)~\textbf{Frozen 2-Layer MLP Probe on B4b:} replacing logistic regression with a lightweight 128-unit MLP over \emph{frozen} \moba{} v3 embeddings jumps B4b AUPRC from $0.461 \to \mathbf{0.493}$ ($+3.2\,\mathrm{pp}$, with Roshan leaping $+13\,\mathrm{pp}$ to $0.600$!), proving that structural thresholds are encoded nonlinearly in the frozen manifold.
+(3)~\textbf{Regularized LightGBM ($10\%$):} adding early stopping, \texttt{reg\_lambda}, and \texttt{min\_child\_samples=100} substantially improves LightGBM $10\%$ on \texttt{val} ($0.642 \to 0.485$ NLL, ECE $0.136 \to 0.057$), showing that tree overfitting at low labels can be mitigated with stronger tuning.
+(4)~\textbf{B1 Per-Archetype \& Strict Masking:} breaking down B1 Event-Tag-Masked by archetype on \texttt{val} reveals why unsupervised PCA($64\mathrm{d}$) leads aggregate B1: PCA dominates \texttt{early\_laning\_dive} ($0.969$) and \texttt{major\_teamfight} ($0.945$) where \texttt{log\_game\_time} and \texttt{cl\_deaths\_1s} remain unmasked, whereas on \textbf{\texttt{roshan\_contest}} (where triggers are truly masked), \moba{} v3 achieves \textbf{$0.637$ R@5}---crushing PCA $1\,\mathrm{Hz}$ ($0.506$, $+13.1\,\mathrm{pp}$) and \flatmae{} ($0.383$, $+25.4\,\mathrm{pp}$), while also edging PCA on \texttt{high\_ground\_siege} ($0.872$ vs.\ $0.866$) and \texttt{smoke\_gank} ($0.616$ vs.\ $0.610$). Masking cumulative tower damage (\texttt{asinh\_tower\_dmg\_cum}) leaves \moba{} unchanged ($0.705$ vs.\ $0.706$ R@5).
+
+On \textbf{B5a Label Efficiency} (Fig.~\ref{fig:b5a}), \moba{} v3 dominates \flatmae{} at every label fraction ($1\%$--$100\%$), achieving $\approx 10\times$ label efficiency on B4b ($10\%$ \moba{} $0.406 \approx 100\%$ \flatmae{} $0.413$).
+On \textbf{B2 Noise Robustness} ($4{,}000$-window gallery), both \moba{} v3 and \flatmae{} saturate at $\mathrm{R@5}=1.000$ across $60\%$ frame drop, $600$-unit jitter, and $\pm 10\,\mathrm{s}$ shift (only under \texttt{modality\_dropout} S2---ward removal---does \moba{} dip to $\mathrm{R@5}=0.931$ / $\mathrm{R@1}=0.811$ while \flatmae{} remains $1.000$), indicating that cross-match B2 self-retrieval is largely saturated by macro context.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig2_label_efficiency.pdf}
-\caption{\textbf{Benchmark~5a label efficiency ($1\%$--$100\%$ training series, Patch~7.40 \texttt{val}).} \moba{} v3 outperforms \flatmae{} at every label budget and achieves $\approx 10\times$ label efficiency on B4b VAEP ($10\%$ \moba{} $0.406 \approx 100\%$ \flatmae{} $0.413$) while avoiding the $10\%$-label overfitting of supervised LightGBM.}
+\caption{\textbf{B5a label efficiency (Patch~7.40 \texttt{val}).} \moba{} v3 achieves $\approx 10\times$ label efficiency vs.\ \flatmae{} on B4b VAEP and dominates B4a NLL across $1\%$--$100\%$.}
 \label{fig:b5a}
 \end{figure}
 
-Figure~\ref{fig:b5a} plots B5a label efficiency on Patch~7.40 \texttt{val} across $\{1\%, 5\%, 10\%, 25\%, 100\%\}$ of training series.
-On B4a WinProb, \moba{} v3 dominates \flatmae{} at every point: $0.594$ vs.\ $0.803$ NLL at $1\%$ ($-0.209$), $0.524$ vs.\ $0.690$ at $5\%$, $0.504$ vs.\ $0.603$ at $10\%$, $0.488$ vs.\ $0.552$ at $25\%$, and $0.472$ vs.\ $0.496$ at $100\%$.
-On B4b VAEP, \moba{} v3 reaches $0.287 / 0.374 / 0.406 / 0.431 / 0.461$ AUPRC versus $0.202 / 0.275 / 0.315 / 0.352 / 0.413$ for \flatmae{}---requiring \textbf{$10\times$ fewer labeled series} to match \flatmae{}'s $100\%$-label performance ($0.406$ at $10\%$ vs.\ $0.413$ at $100\%$).
-
-On Benchmark~2 (Noise Robustness, $800$ queries against $4{,}000$-window gallery), \moba{} v3 achieves $\mathrm{R@5} = 1.000$ at both S1 and S3 across $60\%$ temporal frame drop ($\mathrm{R@1}=1.000$), $600$-unit spatial jitter ($\mathrm{R@1}=1.000$), $\pm 10\,\mathrm{s}$ temporal shift ($\mathrm{R@1}=0.974$), and full map-token dropout ($\mathrm{R@1}=0.984$).
-
-\subsection{Discovery: Lobby Slot-Order Leakage in Team Fingerprinting (B3)}
+\subsection{Discovery: Lobby Slot-Order Leakage in B3}
 \label{sec:b3_audit}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig3_lobby_slot_audit.pdf}
-\caption{\textbf{B3 Lobby Slot-Order Leakage Audit (Patch~7.40 \texttt{val}, $646$ B3b queries).} Under original lobby slot order (\texttt{pid 0..9}), non-invariant \flatmae{} exploits fixed player seating to inflate B3b R@5 ($0.505$) and mAP ($0.236$). Under random $S_5 \times S_5$ intra-team permutation, \flatmae{} collapses by $-33.5\,\mathrm{pp}$ R@5 ($-64\%$ mAP), whereas symmetry-exact \moba{} v3 exhibits $0.000\%$ degradation and wins with disjoint $95\%$ CIs.}
+\caption{\textbf{B3 Lobby Slot-Order Leakage Audit (Patch~7.40 \texttt{val}).} Under random $S_5 \times S_5$ slot permutation, non-invariant \flatmae{} collapses $-33.5\,\mathrm{pp}$ R@5 ($-64\%$ mAP), whereas \moba{} v3 incurs $0.000\%$ drop and wins cleanly.}
 \label{fig:b3_audit}
 \end{figure}
 
 \begin{table}[t]
 \centering
-\caption{\textbf{B3 Team Style Fingerprinting and $S_5 \times S_5$ Lobby Slot-Order Audit (Patch~7.40 \texttt{val}).} Linear CKA measures leakage from draft and economy confounders (lower is cleaner); $95\%$ CIs via series bootstrap.}
+\caption{B3 Team Fingerprinting, $S_5 \times S_5$ Slot-Order Audit, and training-free distributional aggregation (Patch~7.40 \texttt{val}).}
 \label{tab:b3}
-\setlength{\tabcolsep}{3.2pt}
+\setlength{\tabcolsep}{2.8pt}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}l cc cc cc@{}}
 \toprule
 & \multicolumn{2}{c}{\textbf{Original \texttt{pid 0..9}}} & \multicolumn{2}{c}{\textbf{Permuted $S_5{\times}S_5$}} & \multicolumn{2}{c}{\textbf{Lin.\ CKA}$\downarrow$} \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
-\textbf{Model} & R@5 & mAP [95\% CI] & R@5 & mAP [95\% CI] & Draft & Econ \\
+\textbf{Model / Aggregator} & R@5 & mAP [95\% CI] & R@5 & mAP [95\% CI] & Draft & Econ \\
 \midrule
-\flatmae{} (Pool) & .505 & .236 [.215,.257] & .170 & .084 [.076,.093] & .132 & .007 \\
-\moba{} v3 (Pool) & .218 & .100 [.089,.111] & \textbf{.218} & \textbf{.100} [.089,.111] & \textbf{.090} & \textbf{.002} \\
-\moba{} v3 (L2) & .176 & .085 [.076,.094] & .176 & .085 [.076,.094] & \textbf{.084} & .006 \\
+\flatmae{} (MeanPool) & .505 & .236 [.215,.257] & .170 & .084 [.076,.093] & .132 & .007 \\
+\moba{} v3 (L2 Transf.) & .176 & .085 [.076,.094] & .176 & .085 [.076,.094] & .084 & .006 \\
+\moba{} v3 (Sinkhorn OT) & .208 & .100 [.089,.111] & .208 & .100 [.089,.111] & \textbf{.059} & --- \\
+\moba{} v3 (MeanPool) & .218 & .100 [.089,.111] & .218 & .100 [.089,.111] & .090 & \textbf{.002} \\
+\textbf{\moba{} v3 (GeM $p{=}3$)} & .239 & .103 [.092,.116] & \textbf{.239} & \textbf{.103} [.092,.116] & .064 & --- \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-Evaluating Benchmark~3 (Team Style Fingerprinting) revealed a striking methodological artifact with broad implications for esports analytics (Table~\ref{tab:b3}, Figure~\ref{fig:b3_audit}).
-Under raw replay ordering (\texttt{pid 0..9}), \flatmae{} initially scored $0.505$ R@5 ($0.236$ mAP) on confounder-controlled B3b versus $0.218$ R@5 ($0.100$ mAP) for \moba{} v3, while exhibiting higher draft CKA ($0.132$ vs.\ $0.090$).
-Because professional \emph{Dota~2} teams habitually sit in consistent lobby seats (e.g., Pos~1--5 mapped to specific slots), we hypothesized that non-invariant models memorize \emph{who sits in which slot} rather than genuine tactical playstyle.
-To test this causally, we applied a random intra-team permutation $\pi \in S_5 \times S_5$ to every evaluation match.
-\flatmae{} suffered catastrophic collapse---dropping from $0.505 \to 0.170$ R@5 ($-33.5\,\mathrm{pp}$) and $0.236 \to 0.084$ mAP ($-64\%$, CI $[0.076,0.093]$)---whereas \moba{} v3 maintained \textbf{$0.000\%$ degradation} ($0.218$ R@5, $0.100$ mAP, CI $[0.089,0.111]$), outperforming \flatmae{} with disjoint $95\%$ CIs and lower confounder CKA ($\text{Draft}=0.090$, $\text{Econ}=0.002$).
-This proves that exact $S_5 \times S_5$ invariance is not merely aesthetic; it is mandatory to prevent trivial slot-identity leakage in professional MOBA benchmarks.
+Evaluating Team Style Fingerprinting exposed a critical confounder (Table~\ref{tab:b3}, Fig.~\ref{fig:b3_audit}).
+Under original lobby ordering (\texttt{pid 0..9}), \flatmae{} scored $0.505$ R@5 ($0.236$ mAP) on B3b versus $0.218$ ($0.100$) for \moba{} v3.
+Because pro \emph{Dota~2} teams habitually sit in fixed lobby slots, we applied a random intra-team permutation $\pi \in S_5 \times S_5$ to every evaluation match.
+\flatmae{} suffered catastrophic collapse---dropping $-33.5\,\mathrm{pp}$ R@5 ($0.505 \to 0.170$) and $-64\%$ mAP ($0.236 \to 0.084 [0.076,0.093]$)---while exact $S_5 \times S_5$-invariant \moba{} v3 showed \textbf{$0.000\%$ degradation} and won with disjoint $95\%$ CIs.
+Moreover, training-free signed \textbf{GeM pooling ($p=3$)} over frozen Level-1 trajectories reached $0.239$ R@5 ($0.103$ mAP), outperforming both Sinkhorn OT ($0.100$) and the exploratory Level-2 \texttt{MatchEncoder} ($0.085$), which suffers from match-instance contrast saturation on $1{,}668$ matches.
 
-\subsection{SSL Trajectory Diagnostics: Resolving VICReg Noise and Macro Shortcuts}
+\subsection{Qualitative Case Study (Real Patch 7.41 Teamfight)}
+\label{sec:qualitative}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig6_qualitative_case.pdf}
+\caption{\textbf{Qualitative case study on a real even-gold Patch~7.41 teamfight ($\Delta\mathrm{NW}=-441\mathrm{g}$ at $39.9\,\mathrm{min}$, Dire wins).} (a)~2D minimap showing $1\,\mathrm{Hz}$ hero trajectories ($t{-}15\,\mathrm{s} \to t{+}5\,\mathrm{s}$), wards ($\blacktriangle$), structures ($\blacksquare$), and Dire's flanking encirclement at the river. (b)~Strictly causal $1\,\mathrm{Hz}$ forecasts: \moba{} v3 anticipates Dire's win before/at $k=0\,\mathrm{s}$ ($P\approx 0.94$) from spatial setup alone while \texttt{Economy-Only} hovers below $0.50$ until kills occur. (c--d)~Top retrieved windows under \emph{Event-Tag-Masked} mode from an unseen Patch~7.41 series and Patch~7.40 ($\cos=0.98$, only $2/10$ shared heroes), recovering matching river-convergence geometries zero-shot.}
+\label{fig:qualitative}
+\end{figure*}
+
+Figure~\ref{fig:qualitative} illustrates \moba{}'s operational value on an actual Patch~7.41 mid-river teamfight at $39.9\,\mathrm{min}$ with essentially tied gold ($\Delta\mathrm{NW}=-441\mathrm{g}$).
+Because economy is balanced, \texttt{Economy-Only} lingers near $0.46$ at engagement onset ($k=0\,\mathrm{s}$) and only reacts after kills land ($+5$ to $+10\,\mathrm{s}$), while LightGBM $1\,\mathrm{Hz}$ sits at $\approx 0.60$.
+In contrast, frozen \moba{} v3 captures Dire's converging flanking geometry and TP arrival in advance, jumping above $0.90$ by $k=0\,\mathrm{s}$ (enabling coaches to separate \emph{setup} vs.\ \emph{execution} errors).
+Using the pre-fight window $[-30\,\mathrm{s}, 0\,\mathrm{s}]$ in Event-Tag-Masked mode, \moba{} retrieves matching river-convergence setups from both unseen Patch~7.41 and Patch~7.40 ($\cos=0.98$) despite sharing only $2/10$ heroes.
+
+\subsection{SSL Trajectory Diagnostics and Controlled Ablations}
 \label{sec:ssl_diag}
+\label{sec:ablations}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig5_ssl_diagnostics.pdf}
-\caption{\textbf{Stage~1.5 SSL pretraining diagnostics (Patch~7.40 \texttt{val}).} (a)~Increasing $\lambda_{\mathrm{vc}}$ from $0.10$ (v1) to $1.00$ (v2) causes ST-JEPA predictive loss to degrade $3.6\times$ after epoch~11. (b)~Simultaneously, v2's RankMe surges toward $320/384$ via non-semantic isotropic noise, whereas v3 ($\lambda_{\mathrm{vc}}=0.05 + \mathcal{L}_{\mathrm{recon}} + \text{MacroDrop}$) converges smoothly to healthy effective rank ($150.6$) and passes all gates.}
+\caption{\textbf{Stage~1.5 SSL diagnostics (Patch~7.40 \texttt{val}).} Over-weighting VICReg ($\lambda_{\mathrm{vc}}=1.0$, v2) inflates RankMe to $319.5$ via non-semantic noise while degrading ST-JEPA $3.6\times$; v3 converges smoothly to RankMe $151.4 \pm 0.8$.}
 \label{fig:ssl_diag}
 \end{figure}
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Stage~1.5 SSL evolution and 3-seed stability on Patch~7.40 \texttt{val} ($416$ matches, $28{,}314$ B1 queries).} Seed variance of \moba{} v3 across seeds $\{0,1,2\}$ is remarkably tight ($\sigma \le 0.004$).}
+\caption{Stage~1.5 SSL evolution and 3-seed stability on Patch~7.40 \texttt{val} (auto-generated from JSONs; tight seed variance $\sigma \le 0.005$).}
 \label{tab:dev_seeds}
-\setlength{\tabcolsep}{3.2pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l c c c c c c@{}}
-\toprule
-\textbf{Variant (Patch 7.40 \texttt{val})} & RankMe & B1M R@5 & B4a NLL & B4a$_{10\%}$ & B4b AP & B4c$_{5\mathrm{s}}$ \\
-\midrule
-v1 MVP ($\lambda_{\mathrm{vc}}{=}.10$) & 142.3 & .656 & .478 & .538 & .441 & .737 \\
-v2 Diag.\ ($\lambda_{\mathrm{vc}}{=}1.0$, noise) & 319.5 & .504 & .493 & .544 & .337 & .710 \\
-\midrule
-v3 Final (seed 0) & 150.6 & .706 & .472 & .504 & .461 & .750 \\
-\textbf{v3 3-Seed Mean} & \textbf{150.6} & \textbf{.705} & \textbf{.473} & \textbf{.509} & \textbf{.458} & \textbf{.750} \\
-\ \ $\pm$ Std (seeds 0,1,2) & --- & $\pm$.004 & $\pm$.002 & $\pm$.005 & $\pm$.004 & $\pm$.0001 \\
-\bottomrule
-\end{tabular}%
-}
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\columnwidth}{!}{\input{tables/paper_dev_seeds.tex}}
 \end{table}
-
-Our fast-fail development protocol on Patch~7.40 \texttt{val} yielded an important SSL insight (Figure~\ref{fig:ssl_diag}, Table~\ref{tab:dev_seeds}).
-Our initial \texttt{v1 MVP} ($\lambda_{\mathrm{vc}}=0.10$, no $\mathcal{L}_{\mathrm{recon}}$) already beat \flatmae{} on every metric, yet exhibited moderate hypersphere anisotropy (B1 Masked R@5 $0.656$).
-Attempting to force isotropy in \texttt{v2 Diagnostic} by raising $\lambda_{\mathrm{vc}}$ to $1.00$ produced a clean \emph{negative result}: VICReg consumed $>80\%$ of total loss, pushing validation RankMe~\cite{garrido2023rankme} to $319.5/384$ while causing ST-JEPA loss to \emph{increase $3.6\times$} ($0.019 \to 0.068$) and collapsing downstream B1 Masked R@5 ($0.656 \to 0.504$) and B4b AUPRC ($0.441 \to 0.337$).
-This demonstrates that high RankMe alone is insufficient---an uncalibrated variance/covariance penalty maximizes rank via white noise.
-Combining gentle $\lambda_{\mathrm{vc}}=0.05$, Macro-Shortcut Dropout ($0.75$), Dual-Mode causal training ($0.35$), and $157\mathrm{d}$ $S_5 \times S_5$-invariant masked state reconstruction in \texttt{v3 Final} improved \emph{every} benchmark simultaneously (B1M R@5 $+5.0\,\mathrm{pp}$, B4a $10\%$ NLL $-0.034$, B4b $+2.0\,\mathrm{pp}$, B4c $+1.3\,\mathrm{pp}$) with tight 3-seed reproducibility (Table~\ref{tab:dev_seeds}).
-
-\subsection{Controlled Scientific Ablations}
-\label{sec:ablations}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig4_ablations.pdf}
-\caption{\textbf{Complete 7-arm controlled ablation matrix on Patch~7.40 \texttt{val} (35 epochs each).} Horizontal bars compare each single-factor ablation against the 3-seed \moba{} v3 reference (mean $\pm$ std). Every hypothesis is empirically verified: $1\,\mathrm{Hz}$ resolution drives $+19.3\,\mathrm{pp}$ B4b AUPRC; hero-ID FiLM conditioning severely degrades generalization ($-18.3\,\mathrm{pp}$ B1 Masked R@5); multimodal fusion (\texttt{State} $\to$ \texttt{State+CL} $\to$ \texttt{Full}) improves monotonically; hybrid SSL beats ST-JEPA alone; and removing all net-worth channels retains $99.8\%$ of performance.}
+\includegraphics[width=0.98\textwidth]{figures/fig4_ablations.pdf}
+\caption{\textbf{7-arm controlled ablation matrix on Patch~7.40 \texttt{val} (35 epochs each).} Subsampling to $1/60\,\mathrm{Hz}$ drops B4b by $-19.3\,\mathrm{pp}$; Hero-ID FiLM drops B1M R@5 by $-18.3\,\mathrm{pp}$; hybrid SSL beats ST-JEPA alone; and removing explicit net-worth channels retains $99.8\%$ of performance.}
 \label{fig:ablations}
 \end{figure*}
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Controlled 7-arm ablation study on Patch~7.40 \texttt{val}.} Each arm modifies exactly one component of \moba{} v3 (seed~0, 35 epochs).}
+\caption{Controlled 7-arm ablation study on Patch~7.40 \texttt{val} (seed~0, 35 epochs; auto-generated from JSONs).}
 \label{tab:ablations}
-\setlength{\tabcolsep}{3.0pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}l c c c c c c@{}}
-\toprule
-\textbf{Ablation Arm} & B1M R@5 & B1M mAP & B4a NLL & B4a$_{10\%}$ & B4b AP & B4c$_{5\mathrm{s}}$ \\
-\midrule
-\textbf{Full \moba{} v3} & .706 & \textbf{.118} & \textbf{.472} & \textbf{.840} & \textbf{.461} & \textbf{.750} \\
-\midrule
-No Net-Worth Channels & .707 & .116 & .472 & .834 & .460 & .746 \\
-No $\tswap$ Augmentation & .707 & .117 & .472 & .836 & .456 & .749 \\
-State + CombatLog (no Map) & \textbf{.719} & .113 & .473 & .837 & .453 & .747 \\
-State Only (no CL, no Map) & .704 & .107 & .475 & .839 & .443 & .742 \\
-SSL: ST-JEPA Only & .659 & .090 & .471 & .825 & .441 & .740 \\
-Hero-Aware FiLM ($50\%$ drop) & .523 & .090 & .507 & .742 & .369 & .727 \\
-Temporal Rate: $1/60\,\mathrm{Hz}$ & .622 & .100 & .476 & .838 & .268 & .663 \\
-\bottomrule
-\end{tabular}%
-}
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\columnwidth}{!}{\input{tables/paper_ablations.tex}}
 \end{table}
 
-Table~\ref{tab:ablations} and Figure~\ref{fig:ablations} isolate the contribution of every design choice on Patch~7.40 \texttt{val}:
-\begin{itemize}
-    \item \textbf{Temporal Resolution ($1\,\mathrm{Hz}$ vs.\ $1/60\,\mathrm{Hz}$):} Subsampling frames to $1/60\,\mathrm{Hz}$ causes catastrophic degradation on B4b VAEP ($0.461 \to 0.268$, $-19.3\,\mathrm{pp}$), B4c Teamfight $k{=}5\mathrm{s}$ ($0.750 \to 0.663$, $-8.7\,\mathrm{pp}$), and B1 Masked R@5 ($0.706 \to 0.622$, $-8.4\,\mathrm{pp}$). The same pattern holds for LightGBM ($0.517 \to 0.314$ B4b), proving that tactical MOBA modeling fundamentally requires $1\,\mathrm{Hz}$ telemetry.
-    \item \textbf{Hero-Agnostic vs.\ Hero-Aware FiLM~\cite{perez2018film}:} Injecting learned hero-ID FiLM embeddings---even with $50\%$ stochastic dropout---acts as a severe match-identity shortcut, collapsing B1 Masked R@5 by $-18.3\,\mathrm{pp}$ ($0.706 \to 0.523$), B4a $10\%$ AUROC by $-9.8\,\mathrm{pp}$ ($0.840 \to 0.742$), and B4b by $-9.2\,\mathrm{pp}$ ($0.461 \to 0.369$).
-    \item \textbf{Multimodal Fusion:} Progressing from \texttt{State-Only} $\to$ \texttt{State+CombatLog} $\to$ \texttt{Full (+Map Tokens)} yields strictly monotonic improvements in B1 Masked mAP ($0.107 \to 0.113 \to 0.118$), B4b AUPRC ($0.443 \to 0.453 \to 0.461$), and B4c $k{=}5\mathrm{s}$ AUROC ($0.742 \to 0.747 \to 0.750$).
-    \item \textbf{Hybrid SSL Objective:} Removing InfoNCE and $\mathcal{L}_{\mathrm{recon}}$ (\texttt{ST-JEPA Only}) drops B1 Masked R@5 by $-4.7\,\mathrm{pp}$ ($0.706 \to 0.659$), B1 Masked mAP by $-2.8\,\mathrm{pp}$ ($0.118 \to 0.090$), B4b by $-2.0\,\mathrm{pp}$, and B4c by $-1.0\,\mathrm{pp}$.
-    \item \textbf{$\tswap$ Symmetry Augmentation:} Even with exact $\mathbb{Z}_2$ equivariance in Level~0, training with $\tswap$ augmentation consistently improves B1 Full NDCG@10 ($0.270 \to 0.278$), B4a $10\%$ AUROC ($0.836 \to 0.840$), and B4b AUPRC ($0.456 \to 0.461$).
-    \item \textbf{Confounder-Free Robustness (\texttt{No Net-Worth}):} Zeroing all net-worth channels retains $99.8\%$ of performance across B1, B4a, B4b ($0.460$), and B4c ($0.746$), confirming that \moba{} encodes genuine tactical dynamics rather than acting as a disguised gold counter.
-\end{itemize}
+Figure~\ref{fig:ssl_diag} and Table~\ref{tab:dev_seeds} document a key SSL failure mode discovered on \texttt{val}: raising $\lambda_{\mathrm{vc}}$ from $0.10$ (\texttt{v1}) to $1.00$ (\texttt{v2}) caused VICReg to consume $>80\%$ of total loss (due to post-LayerNorm variance compression), inflating RankMe to $319.5/384$ via isotropic noise while degrading ST-JEPA $3.6\times$ ($0.019 \to 0.068$) and collapsing B1M R@5 ($0.656 \to 0.504$) and B4b ($0.441 \to 0.337$).
+Calibrating $\lambda_{\mathrm{vc}}=0.05$ with $\mathcal{L}_{\mathrm{recon}}$, Macro-Shortcut Dropout, and Dual-Mode causal training (\texttt{v3}) improved every metric with tight 3-seed stability (RankMe $151.4 \pm 0.8$, $\sigma \le 0.005$).
+
+Finally, Table~\ref{tab:ablations} and Fig.~\ref{fig:ablations} isolate each factor:
+(1)~\textbf{$1\,\mathrm{Hz}$ vs.\ $1/60\,\mathrm{Hz}$:} subsampling collapses B4b ($-19.3\,\mathrm{pp}$), B4c ($-8.7\,\mathrm{pp}$), and B1M R@5 ($-8.4\,\mathrm{pp}$);
+(2)~\textbf{Hero-Agnostic vs.\ Hero-ID FiLM:} adding Hero IDs (even with $50\%$ dropout) acts as a match-identity shortcut, collapsing B1M R@5 by $-18.3\,\mathrm{pp}$ and B4b by $-9.2\,\mathrm{pp}$;
+(3)~\textbf{Multimodal Fusion:} \texttt{State} $\to$ \texttt{State+CL} $\to$ \texttt{Full} improves B1M mAP ($0.107 \to 0.113 \to 0.118$), B4b ($0.443 \to 0.453 \to 0.461$), and B4c ($0.742 \to 0.747 \to 0.750$) monotonically (with \texttt{State+CL} slightly higher on B1M R@5 $0.719$);
+(4)~\textbf{Hybrid SSL vs.\ ST-JEPA Only:} removing InfoNCE+$\mathcal{L}_{\mathrm{recon}}$ drops B1M R@5 ($-4.7\,\mathrm{pp}$), B4b ($-2.0\,\mathrm{pp}$), and B4c ($-1.0\,\mathrm{pp}$);
+(5)~\textbf{Invariance to Explicit Net-Worth Channels:} zeroing all net-worth channels retains $99.8\%$ of performance (noting that correlated XP and structure channels remain active).
 
 % ============================================================================
-\section{Discussion and Limitations}
-\label{sec:discussion}
-
-\paragraph{Where Supervised Trees Still Lead.}
-Scientific honesty requires highlighting where task-specific tabular baselines remain stronger.
-On Patch~7.41 \texttt{test}, supervised \texttt{LGBM 1\,Hz} still outperforms frozen linear probes on $100\%$-label B4b VAEP ($0.500$ vs.\ $0.440$ AUPRC) and PCA over $267\mathrm{d}$ engineered tabular aggregates achieves higher B1 Full/Masked Recall@5 ($0.872 / 0.761$ vs.\ $0.779 / 0.719$).
-This reflects a classic bias--variance trade-off: axis-aligned trees with $145\mathrm{k}$ labeled examples easily exploit exact building-HP and cooldown thresholds for $60\,\mathrm{s}$ objective classification, whereas a single frozen $384\mathrm{d}$ representation excels wherever multi-agent spatial geometry, low-label calibration, cross-patch robustness, or multi-task transfer is paramount (winning B4a $100\%$/$10\%$ and all B4c teamfight horizons).
-Exploring lightweight nonlinear adapters or fine-tuning on top of \moba{} is a promising next step.
-
-\paragraph{Level-2 \texttt{MatchEncoder} Sample Size and Corpus Scaling.}
-In Table~\ref{tab:b3}, simple mean pooling of frozen Level-1 embeddings (B3b $\mathrm{mAP} = 0.100$) slightly outperformed the learned Level-2 \texttt{MatchEncoder} ($0.085$), likely because $1{,}668$ Patch~7.40 matches provide limited match-level diversity for a $4$-layer Transformer.
-Leveraging the $10{,}073$ additional \texttt{excluded} matches solely for unlabeled SSL pretraining (scaling pretraining volume $6\times$) while preserving the strict \texttt{core\_pro} evaluation splits is an immediate avenue for future scaling.
-
-\paragraph{Partial Observability and Broader Transfer.}
-Although \moba{} incorporates honest partial-visibility decay proxies, replay ETL observes full server-side positions; extending \moba{} to strict fog-of-war team-perspective streams would enable direct in-game coaching applications.
-Finally, because the Level-0 $S_5 \times S_5$ and $\mathbb{Z}_2$ architecture is game-agnostic, the framework transfers naturally to other symmetric $5\text{v}5$ esports (\emph{League of Legends}, \emph{Honor of Kings}) and multi-agent tactical robotics.
-
-% ============================================================================
-\section{Conclusion}
+\section{Discussion, Limitations, and Conclusion}
 \label{sec:conclusion}
 
-We introduced \moba{}, a symmetry-exact hierarchical self-supervised spatiotemporal encoder for $1\,\mathrm{Hz}$ professional MOBA replays.
-By combining algebraically exact $S_5 \times S_5$ permutation invariance and $\mathbb{Z}_2$ ($\tswap$) equivariance at the frame level with dual-mode causal/bidirectional temporal modeling and a calibrated four-term hybrid SSL objective, \moba{} produces compact, transferable embeddings that generalize zero-shot across major balance patches.
-Validated under a strict locked cross-patch protocol on unseen Patch~7.41 ($1{,}890$ matches, $127{,}840$ queries), \moba{} decisively outperforms a larger \flatmae{} baseline across all benchmarks, achieves $10\times$ label efficiency on short-horizon action valuation, surpasses supervised $1\,\mathrm{Hz}$ LightGBM on early teamfight forecasting and low-label win-probability calibration, and eliminates the lobby slot-order leakage confounder uncovered by our $S_5 \times S_5$ permutation audit.
+Our results delineate clearly where symmetry-exact self-supervised representations excel versus where tabular baselines remain competitive.
+On macro win prediction with few labels (\texttt{B4a 10\%}), 2--4 variable score/economy summaries have minimal variance; on $100\%$-label structural VAEP thresholds (\texttt{Roshan/Rax/Tower}), axis-aligned LightGBM trees remain ahead of a linear probe, though a frozen 2-layer MLP narrows over half the gap ($0.461 \to 0.493$).
+Conversely, wherever \textbf{multi-agent $1\,\mathrm{Hz}$ relational physics, slot-order integrity, label efficiency, or cross-patch transfer} governs the task---early teamfights (\texttt{B4c}), multikill valuation, \texttt{roshan\_contest} masked retrieval ($+13.1\,\mathrm{pp}$ over PCA), and permutation-safe team fingerprinting---a single frozen $12.95\mathrm{M}$ \moba{} backbone establishes a strong new standard.
 
-\paragraph{Reproducibility.}
-All source code, ETL pipelines, frozen split manifests, TOML experiment configurations, archived JSON evaluation results, and figure-generation scripts are publicly released at \url{https://github.com/Jalzn/moba2vec}.
+Key avenues for future work include: (i)~scaling unlabeled SSL pretraining $3\times$--$6\times$ via our pre-reserved \texttt{excluded} Patch~7.40 matches and evaluating on our untouched \texttt{split\_c2\_qual\_to\_lan} and \texttt{split\_a\_chronological} locks; (ii)~replacing mean-pooled map context with an Entity-PMA and adding key item/ultimate cooldown channels; (iii)~training a true team-perspective Fog-of-War variant for live coaching; and (iv)~testing player-level credit assignment from Level-0 node embeddings.
+
+\ifdefined\isblind
+\else
+\paragraph*{Reproducibility}
+All code, ETL pipelines, frozen manifests, configs, archived JSON results, and automated table/figure scripts are publicly available at \url{https://github.com/Jalzn/moba2vec}.
+\fi
 
 \balance
-{\small
-\setlength{\bibsep}{1.8pt}
-\bibliographystyle{plainnat}
+\bibliographystyle{IEEEtran}
 \bibliography{references}
-}
 
 \end{document}

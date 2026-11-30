@@ -801,6 +801,7 @@ def run_experiment_from_config(
                     num_layers=_as_int(model_raw.get("num_layers"), 6),
                     num_heads=_as_int(model_raw.get("num_heads"), 8),
                     dropout=_as_float(model_raw.get("dropout"), 0.0),
+                    include_edges_cl=_as_bool(model_raw.get("include_edges_cl"), False),
                 )
             )
             flat_m = FlatSTMAE(f_cfg)

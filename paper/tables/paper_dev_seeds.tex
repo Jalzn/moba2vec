@@ -1,0 +1,12 @@
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Variant (Patch 7.40 \texttt{val})} & RankMe & B1M R@5 & B4a NLL & B4a$_{10\%}$ NLL & B4b AP & B4c$_{5\mathrm{s}}$ \\
+\midrule
+v1 MVP ($\lambda_{\mathrm{vc}}{=}.10$) & 142.3 & .656 & .478 & .538 & .441 & .737 \\
+v2 Diag.\ ($\lambda_{\mathrm{vc}}{=}1.0$, noise) & 319.5 & .504 & .493 & .559 & .337 & .710 \\
+\midrule
+v3 Final (seed 0) & 150.6 & .706 & .472 & .504 & .461 & .750 \\
+\textbf{v3 3-Seed Mean} & \textbf{151.4} & \textbf{.705} & \textbf{.473} & \textbf{.509} & \textbf{.457} & \textbf{.750} \\
+\ \ $\pm$ Std (seeds 0,1,2) & $\pm$0.8 & $\pm$.004 & $\pm$.002 & $\pm$.005 & $\pm$.004 & $\pm$0.0001 \\
+\bottomrule
+\end{tabular}

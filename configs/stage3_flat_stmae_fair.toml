@@ -1,0 +1,48 @@
+[experiment]
+arm = "flat_stmae"
+stage = 1
+stage_dir = "stage3_trilha_a"
+run_name = "flat_stmae_fair_seed0"
+seed = 0
+
+[data]
+shard_profile = "pro_740"
+split_name = "split_b_cross_patch"
+eval_partition = "val"
+core_pro_only = true
+window_s = 30
+stride_s = 15
+modality = "full"
+drop_networth = false
+temporal_step_s = 1
+
+[model]
+preset = "base"
+d_model = 512
+num_layers = 6
+num_heads = 8
+dropout = 0.0
+include_edges_cl = true
+
+[train]
+epochs = 35
+batch_matches = 32
+segments_per_match = 4
+lr = 3e-4
+weight_decay = 0.05
+warmup_epochs = 2
+grad_clip = 1.0
+mask_ratio = 0.45
+suffix_prob = 0.50
+causal_prob = 0.35
+enable_t_swap = true
+num_workers = 4
+use_amp_bf16 = true
+
+[eval]
+b4b_step_s = 30
+b1_distractor_ratio = 5
+bootstrap_resamples = 2000
+label_fractions = [1.0, 0.1]
+batch_size = 256
+num_workers = 4

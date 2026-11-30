@@ -1,0 +1,15 @@
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Ablation Arm (7.40 \texttt{val})} & B1M R@5 & B1M mAP & B4a NLL & B4a$_{10\%}$ AUC & B4b AP & B4c$_{5\mathrm{s}}$ \\
+\midrule
+\textbf{Full \moba{} v3} & .706 & \textbf{.118} & .472 & \textbf{.840} & \textbf{.461} & \textbf{.750} \\
+\midrule
+No Net-Worth Channels & .707 & .116 & .472 & .834 & .460 & .746 \\
+No $\tswap$ Augmentation & .707 & .117 & .472 & .836 & .456 & .749 \\
+State + CombatLog (no Map) & \textbf{.719} & .113 & .473 & .837 & .453 & .747 \\
+State Only (no CL, no Map) & .704 & .107 & .475 & .839 & .443 & .742 \\
+SSL: ST-JEPA Only & .659 & .090 & \textbf{.471} & .825 & .441 & .740 \\
+Hero-Aware FiLM (50\% drop) & .523 & .090 & .507 & .742 & .369 & .727 \\
+Temporal Rate: $1/60\,\mathrm{Hz}$ & .622 & .100 & .476 & .838 & .268 & .663 \\
+\bottomrule
+\end{tabular}

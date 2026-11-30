@@ -227,3 +227,20 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
   - **B4c Early Teamfight Outcome — #1 Across All Horizons:** `MOBA2Vec v3` (`k=0s: 0.723`, `k=3s: 0.744`, `k=5s: 0.759`) beats `FlatSTMAE` (`0.717 / 0.735 / 0.748`), supervised `lgbm_1hz` (`0.712 / 0.730 / 0.745`), and `lgbm_60s` (`0.685 / 0.686 / 0.684`).
   - **B1 Tactical Moment Retrieval (Dual-Mode, 127,840 queries):** `MOBA2Vec v3` transfers zero-shot with **zero cross-patch degradation** (`Full R@5 = 0.779 [0.776, 0.782]`, `Masked R@5 = 0.719 [0.716, 0.722]`, `Masked NDCG@10 = 0.252`), outperforming `FlatSTMAE` by **+15.5 pp Full R@5** and **+11.8 pp Masked R@5** (`0.624 / 0.601`).
 - **Status:** All experimental stages (Stage 0 → Stage 4) complete, verified, and archived. Ready for manuscript drafting.
+
+---
+
+## 2026-11-30 — Trilha A Complete: Fairness Controls, Probing/Archetype Audits, Patch Shift, Qualitative Case Study & IEEE CoG 8-Page Manuscript
+
+- **Stage / Target:** Trilha A (`results/stage3_trilha_a/`, `paper/main.tex` in `IEEEtran` 8 pages, `paper/moba2vec_paper.pdf`, `paper/moba2vec_cog_blind.pdf`)
+- **Governance:** Preserved `MOBA2Vec v3` and locked Stage 4 Patch `7.41` audit (`test_eval_audit.log`) 100% untouched. All fairness controls and probing diagnostics ran exclusively on `pro_740 val` (Patch `7.40`).
+- **Key Findings (`results/stage3_trilha_a/`):**
+  - **Parity-Matched `FlatSTMAE-Fair` (`20.31M` params, 35 epochs, `causal_prob=0.35`, `suffix_prob=0.50`, `include_edges_cl=true`):** Barely moved vs. original `FlatSTMAE` (`B4b 100%: 0.410 vs 0.413`, `B4a 10% NLL: 0.594 vs 0.603`, `B1M R@5: 0.610 vs 0.597`, `B4c k=5s: 0.731 vs 0.731`), confirming that `MOBA2Vec v3`'s margins come from exact $S_5 \times S_5 \times \mathbb{Z}_2$ relational bias and hybrid SSL.
+  - **Frozen 2-Layer MLP Probe on B4b (`pro_740 val`):** Jumped `MOBA2Vec v3` macro B4b AUPRC from `0.461 -> 0.493` (+3.2 pp; Roshan jumped `+13 pp` to `0.600`), proving structural thresholds reside nonlinearly in the frozen embeddings.
+  - **B4b Physical Split (Locked Patch `7.41`):** Frozen `MOBA2Vec v3` beats supervised `LightGBM 1 Hz` on **Multikills** at both `100%` (`0.380 vs 0.367`) and `10%` (`0.364 vs 0.328`, `+3.6 pp`), while trees lead threshold-dominated structures (`Roshan/Rax/Tower`).
+  - **B1 Per-Archetype & Strict Masking (`pro_740 val`):** On `roshan_contest` (Masked), `MOBA2Vec v3` achieves **`0.637` R@5**, beating `PCA 1 Hz` (`0.506`, `+13.1 pp`) and `FlatSTMAE` (`0.383`, `+25.4 pp`). Masking `asinh_tower_dmg_cum` retains `0.705` R@5 (`-0.001`).
+  - **B3 Distributional Aggregation (`pro_740 val`):** Training-free signed `GeM (p=3)` reaches `B3b R@5 = 0.239 / mAP = 0.1035 [0.092, 0.116]`, outperforming `MeanPool` (`0.213 / 0.102`), `Sinkhorn OT` (`0.208 / 0.100`), and exploratory Level-2 `MatchEncoder` (`0.176 / 0.085`).
+  - **Regularized `LightGBM 10%` (`pro_740 val`):** Adding early stopping + `reg_lambda` + `min_child_samples=100` improves LightGBM 10% NLL from `0.642 -> 0.485` (`ECE 0.136 -> 0.057`), reported transparently.
+  - **Patch Shift `7.40 -> 7.41` (`pro_v1`):** Hero-pick JS distance jumps `0.233 -> 0.327/0.368`; mean match duration `+6.55 min` (`46.3 -> 52.8 min`); Radiant win rate `51.4% -> 56.0%`; 25m 3k-gold snowball conversion `88.2% -> 93.0%`.
+  - **Qualitative Case Study (`fig6_qualitative_case.pdf`):** Real even-gold Patch `7.41` teamfight (`39.9m`, `ΔNW = -441g`, Dire wins) where frozen `MOBA2Vec v3` anticipates Dire's win at `k=0s` (`P ≈ 0.94`) while `Economy-Only` stays `< 0.50`, and retrieves matching river-convergence geometries across Patch `7.41` and `7.40` (`cos=0.98`, `2/10` shared heroes).
+- **Automated LaTeX Tables & IEEE CoG Readiness:** Extended `scripts/report.py` to auto-generate all 5 paper tables (`paper/tables/paper_*.tex`) directly from `results/` JSONs (zero manual transcription); ported `paper/main.tex` to 8-page `IEEEtran` (`paper/moba2vec_paper.pdf` and double-blind `paper/moba2vec_cog_blind.pdf`).

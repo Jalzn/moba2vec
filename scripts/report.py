@@ -8,6 +8,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
 
+import numpy as np
+
 from moba2vec.config import read_json
 
 
@@ -329,6 +331,422 @@ def generate_tables(results_root: Path, out_dir: Path) -> dict[str, Path]:
         )
         written["stage2_b5a_md"] = b5_md
         written["stage2_b5a_tex"] = b5_tex
+
+    written.update(generate_paper_latex_tables(results_root, out_dir))
+    return written
+
+
+def _fval(obj: object) -> float:
+    if isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        return float(obj)
+    return float("nan")
+
+
+def _fmt_cell(
+    val: float, best_all: float, best_neural: float, is_neural: bool, digits: int = 3
+) -> str:
+    if val != val:
+        return "--"
+    txt = f"{val:.{digits}f}"
+    if txt.startswith("0."):
+        txt = txt[1:]
+    is_best_all = abs(round(val, digits) - round(best_all, digits)) < 1e-9
+    is_best_neu = is_neural and abs(round(val, digits) - round(best_neural, digits)) < 1e-9
+    if is_best_all and is_best_neu:
+        return f"\\underline{{\\textbf{{{txt}}}}}"
+    if is_best_all:
+        return f"\\textbf{{{txt}}}"
+    if is_best_neu:
+        return f"\\underline{{{txt}}}"
+    return txt
+
+
+def generate_paper_latex_tables(results_root: Path, out_dir: Path) -> dict[str, Path]:
+    """Auto-generate publication-ready LaTeX tabular bodies directly from verified JSONs."""
+    written: dict[str, Path] = {}
+
+    # 1. Stage 4 Locked Patch 7.41 Main Table (zero manual transcription)
+    s4 = results_root / "stage4_patch741"
+    if (s4 / "moba2vec_v3_patch741_seed0" / "summary.json").exists():
+        conf = _as_map(
+            read_json(s4 / "confounders_patch741_seed0" / "summary.json").get("confounders")
+        )
+        lgb60 = read_json(s4 / "lgbm_60s_patch741_seed0" / "summary.json")
+        lgb1 = read_json(s4 / "lgbm_1hz_patch741_seed0" / "summary.json")
+        flat = read_json(s4 / "flat_stmae_patch741_seed0" / "summary.json")
+        moba = read_json(s4 / "moba2vec_v3_patch741_seed0" / "summary.json")
+
+        rows_spec: list[tuple[str, Mapping[str, object], bool, bool]] = [
+            ("Draft-Only (Conf.)", _as_map(conf.get("draft_only")), False, False),
+            ("Duration+Score (Conf.)", _as_map(conf.get("duration_score")), False, False),
+            ("Economy-Only (Conf.)", _as_map(conf.get("economy_only")), False, True),
+            ("Tabular 1/60\\,Hz (PCA/LGBM)", lgb60, False, False),
+            ("Tabular 1\\,Hz (PCA/LGBM)", lgb1, False, True),
+            ("\\flatmae{} (19.9M, Frozen)", flat, True, False),
+            ("\\textbf{\\moba{} v3 (12.95M)}", moba, True, False),
+        ]
+
+        # Metric extractors: (getter, higher_is_better)
+        def _cols(r: Mapping[str, object]) -> list[float]:
+            b1f = _as_map(_as_map(r.get("b1_retrieval")).get("full_stream"))
+            b1m = _as_map(_as_map(r.get("b1_retrieval")).get("event_tag_masked"))
+            a100 = _as_map(_as_map(r.get("b4a_winprob")).get("frac_100"))
+            a010 = _as_map(_as_map(r.get("b4a_winprob")).get("frac_010"))
+            b100 = _as_map(_as_map(r.get("b4b_vaep")).get("frac_100"))
+            c = _as_map(r.get("b4c_teamfight"))
+            return [
+                _fval(b1f.get("recall_at_5")),
+                _fval(b1m.get("recall_at_5")),
+                _fval(b1m.get("mAP")),
+                _fval(a100.get("log_loss")),
+                _fval(a100.get("brier")),
+                _fval(a100.get("auroc")),
+                _fval(a010.get("log_loss")),
+                _fval(a010.get("auroc")),
+                _fval(a010.get("ece")),
+                _fval(b100.get("macro_objective_auprc")),
+                _fval(b100.get("delta_nw_rmse")),
+                _fval(_as_map(c.get("k_0s")).get("auroc")),
+                _fval(_as_map(c.get("k_3s")).get("auroc")),
+                _fval(_as_map(c.get("k_5s")).get("auroc")),
+            ]
+
+        higher = [
+            True,
+            True,
+            True,
+            False,
+            False,
+            True,
+            False,
+            True,
+            False,
+            True,
+            False,
+            True,
+            True,
+            True,
+        ]
+        mat = [_cols(r) for _, r, _, _ in rows_spec]
+        best_all: list[float] = []
+        best_neu: list[float] = []
+        for ci, hi in enumerate(higher):
+            all_v = [row[ci] for row in mat if row[ci] == row[ci]]
+            neu_v = [
+                mat[ri][ci]
+                for ri, (_, _, is_n, _) in enumerate(rows_spec)
+                if is_n and mat[ri][ci] == mat[ri][ci]
+            ]
+            best_all.append(max(all_v) if hi else min(all_v))
+            best_neu.append(max(neu_v) if hi else min(neu_v))
+
+        lines = [
+            "\\begin{tabular}{@{}l c cc ccc ccc cc ccc@{}}",
+            "\\toprule",
+            (
+                "& \\textbf{B1F} & \\multicolumn{2}{c}{\\textbf{B1 Masked}} "
+                "& \\multicolumn{3}{c}{\\textbf{B4a (100\\%)}} "
+                "& \\multicolumn{3}{c}{\\textbf{B4a (10\\%)}} "
+                "& \\multicolumn{2}{c}{\\textbf{B4b (100\\%)}} "
+                "& \\multicolumn{3}{c}{\\textbf{B4c Fight AUC}} \\\\"
+            ),
+            (
+                "\\cmidrule(lr){2-2}\\cmidrule(lr){3-4}\\cmidrule(lr){5-7}"
+                "\\cmidrule(lr){8-10}\\cmidrule(lr){11-12}\\cmidrule(lr){13-15}"
+            ),
+            (
+                "\\textbf{Model (7.40$\\to$7.41)} & R@5$\\uparrow$ & R@5$\\uparrow$ "
+                "& mAP$\\uparrow$ & NLL$\\downarrow$ & Brier$\\downarrow$ & AUC$\\uparrow$ "
+                "& NLL$\\downarrow$ & AUC$\\uparrow$ & ECE$\\downarrow$ & AP$\\uparrow$ "
+                "& RMSE$\\downarrow$ & $0\\mathrm{s}$ & $3\\mathrm{s}$ & $5\\mathrm{s}$ \\\\"
+            ),
+            "\\midrule",
+        ]
+        for ri, (lbl, _, is_n, add_mid) in enumerate(rows_spec):
+            cells = [
+                _fmt_cell(mat[ri][ci], best_all[ci], best_neu[ci], is_n)
+                for ci in range(len(higher))
+            ]
+            lines.append(f"{lbl} & " + " & ".join(cells) + " \\\\")
+            if add_mid:
+                lines.append("\\midrule")
+        lines.extend(["\\bottomrule", "\\end{tabular}"])
+        p = out_dir / "paper_stage4.tex"
+        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        written["paper_stage4_tex"] = p
+
+        # 2. B4b Sub-Objective Decomposition Table (Multikills vs Structural Objectives)
+        m_100 = _as_map(_as_map(_as_map(moba.get("b4b_vaep")).get("frac_100")).get("per_objective"))
+        l_100 = _as_map(_as_map(_as_map(lgb1.get("b4b_vaep")).get("frac_100")).get("per_objective"))
+        f_100 = _as_map(_as_map(_as_map(flat.get("b4b_vaep")).get("frac_100")).get("per_objective"))
+        m_010 = _as_map(_as_map(_as_map(moba.get("b4b_vaep")).get("frac_010")).get("per_objective"))
+        l_010 = _as_map(_as_map(_as_map(lgb1.get("b4b_vaep")).get("frac_010")).get("per_objective"))
+        groups = [
+            ("Multikill (Rad/Dir)", ("radiant_multikill", "dire_multikill")),
+            ("Roshan (Rad/Dir)", ("radiant_roshan", "dire_roshan")),
+            ("Barracks (Rad/Dir)", ("radiant_rax_gain", "dire_rax_gain")),
+            ("Tower (Rad/Dir)", ("radiant_tower_gain", "dire_tower_gain")),
+        ]
+        sub_lines = [
+            "\\begin{tabular}{@{}l ccc cc@{}}",
+            "\\toprule",
+            (
+                "& \\multicolumn{3}{c}{\\textbf{100\\% Labels (AUPRC$\\uparrow$)}} "
+                "& \\multicolumn{2}{c}{\\textbf{10\\% Labels (AUPRC$\\uparrow$)}} \\\\"
+            ),
+            "\\cmidrule(lr){2-4}\\cmidrule(lr){5-6}",
+            (
+                "\\textbf{B4b Objective Group} & \\flatmae{} & LGBM 1\\,Hz "
+                "& \\moba{} v3 & LGBM 1\\,Hz & \\moba{} v3 \\\\"
+            ),
+            "\\midrule",
+        ]
+        for glbl, keys in groups:
+            f100 = float(np.mean([_fval(_as_map(f_100.get(k)).get("auprc")) for k in keys]))
+            l100 = float(np.mean([_fval(_as_map(l_100.get(k)).get("auprc")) for k in keys]))
+            m100 = float(np.mean([_fval(_as_map(m_100.get(k)).get("auprc")) for k in keys]))
+            l010 = float(np.mean([_fval(_as_map(l_010.get(k)).get("auprc")) for k in keys]))
+            m010 = float(np.mean([_fval(_as_map(m_010.get(k)).get("auprc")) for k in keys]))
+            b100 = max(f100, l100, m100)
+            b010 = max(l010, m010)
+            c_f100 = _fmt_cell(f100, b100, -1, False)
+            c_l100 = _fmt_cell(l100, b100, -1, False)
+            c_m100 = _fmt_cell(m100, b100, -1, False)
+            c_l010 = _fmt_cell(l010, b010, -1, False)
+            c_m010 = _fmt_cell(m010, b010, -1, False)
+            sub_lines.append(f"{glbl} & {c_f100} & {c_l100} & {c_m100} & {c_l010} & {c_m010} \\\\")
+        sub_lines.extend(["\\bottomrule", "\\end{tabular}"])
+        p_sub = out_dir / "paper_b4b_subobj.tex"
+        p_sub.write_text("\n".join(sub_lines) + "\n", encoding="utf-8")
+        written["paper_b4b_subobj_tex"] = p_sub
+
+    # 3. Stage 1.5 Evolution + 3-Seed Stability (with exact 3-seed RankMe mean ± std)
+    if (results_root / "stage15c" / "moba2vec_v3_seed2" / "summary.json").exists():
+        v1 = read_json(results_root / "stage15" / "moba2vec_mvp_seed0" / "summary.json")
+        v2 = read_json(results_root / "stage15b" / "moba2vec_v2_seed0" / "summary.json")
+        v3s = [
+            read_json(results_root / "stage15c" / f"moba2vec_v3_seed{i}" / "summary.json")
+            for i in (0, 1, 2)
+        ]
+
+        def _last_rk(rel: str) -> float:
+            h = read_json(results_root / rel)
+            eps = cast(list[Mapping[str, object]], h.get("epochs", []))
+            return _fval(eps[-1].get("val_rankme")) if eps else float("nan")
+
+        rk_v1 = _last_rk("stage15/moba2vec_mvp_seed0/history.json")
+        rk_v2 = _last_rk("stage15b/moba2vec_v2_seed0/history.json")
+        rk_v3s = [_last_rk(f"stage15c/moba2vec_v3_seed{i}/history.json") for i in (0, 1, 2)]
+
+        def _dev_cols(r: Mapping[str, object]) -> list[float]:
+            return [
+                _fval(
+                    _as_map(_as_map(r.get("b1_retrieval")).get("event_tag_masked")).get(
+                        "recall_at_5"
+                    )
+                ),
+                _fval(_as_map(_as_map(r.get("b4a_winprob")).get("frac_100")).get("log_loss")),
+                _fval(_as_map(_as_map(r.get("b4a_winprob")).get("frac_010")).get("log_loss")),
+                _fval(
+                    _as_map(_as_map(r.get("b4b_vaep")).get("frac_100")).get("macro_objective_auprc")
+                ),
+                _fval(_as_map(_as_map(r.get("b4c_teamfight")).get("k_5s")).get("auroc")),
+            ]
+
+        c_v1 = _dev_cols(v1)
+        c_v2 = _dev_cols(v2)
+        c_v3s = [_dev_cols(r) for r in v3s]
+        c_mean = [float(np.mean([row[i] for row in c_v3s])) for i in range(5)]
+        c_std = [float(np.std([row[i] for row in c_v3s], ddof=1)) for i in range(5)]
+
+        def _s3(x: float) -> str:
+            t = f"{x:.3f}"
+            return t[1:] if t.startswith("0.") else t
+
+        dev_lines = [
+            "\\begin{tabular}{@{}l c c c c c c@{}}",
+            "\\toprule",
+            (
+                "\\textbf{Variant (Patch 7.40 \\texttt{val})} & RankMe & B1M R@5 "
+                "& B4a NLL & B4a$_{10\\%}$ NLL & B4b AP & B4c$_{5\\mathrm{s}}$ \\\\"
+            ),
+            "\\midrule",
+            f"v1 MVP ($\\lambda_{{\\mathrm{{vc}}}}{{=}}.10$) & {rk_v1:.1f} & "
+            + " & ".join(_s3(x) for x in c_v1)
+            + " \\\\",
+            f"v2 Diag.\\ ($\\lambda_{{\\mathrm{{vc}}}}{{=}}1.0$, noise) & {rk_v2:.1f} & "
+            + " & ".join(_s3(x) for x in c_v2)
+            + " \\\\",
+            "\\midrule",
+            f"v3 Final (seed 0) & {rk_v3s[0]:.1f} & "
+            + " & ".join(_s3(x) for x in c_v3s[0])
+            + " \\\\",
+            f"\\textbf{{v3 3-Seed Mean}} & \\textbf{{{float(np.mean(rk_v3s)):.1f}}} & "
+            + " & ".join(f"\\textbf{{{_s3(x)}}}" for x in c_mean)
+            + " \\\\",
+            f"\\ \\ $\\pm$ Std (seeds 0,1,2) & $\\pm${float(np.std(rk_v3s, ddof=1)):.1f} & "
+            + " & ".join(
+                f"$\\pm${_s3(x)}" if i < 4 else f"$\\pm${x:.4f}"[0:] for i, x in enumerate(c_std)
+            )
+            + " \\\\",
+            "\\bottomrule",
+            "\\end{tabular}",
+        ]
+        p_dev = out_dir / "paper_dev_seeds.tex"
+        p_dev.write_text("\n".join(dev_lines) + "\n", encoding="utf-8")
+        written["paper_dev_seeds_tex"] = p_dev
+
+    # 4. Controlled 7-Arm Ablations Table (explicit B4a 10% AUC header, exact bolds)
+    abl_dir = results_root / "stage2_ablations"
+    if (abl_dir / "ablation_rate_60s_seed0" / "summary.json").exists():
+        abl_specs = [
+            (
+                "\\textbf{Full \\moba{} v3}",
+                results_root / "stage15c" / "moba2vec_v3_seed0" / "summary.json",
+                True,
+            ),
+            (
+                "No Net-Worth Channels",
+                abl_dir / "ablation_no_networth_seed0" / "summary.json",
+                False,
+            ),
+            (
+                "No $\\tswap$ Augmentation",
+                abl_dir / "ablation_no_tswap_seed0" / "summary.json",
+                False,
+            ),
+            (
+                "State + CombatLog (no Map)",
+                abl_dir / "ablation_st_cl_seed0" / "summary.json",
+                False,
+            ),
+            (
+                "State Only (no CL, no Map)",
+                abl_dir / "ablation_st_only_seed0" / "summary.json",
+                False,
+            ),
+            ("SSL: ST-JEPA Only", abl_dir / "ablation_jepa_only_seed0" / "summary.json", False),
+            (
+                "Hero-Aware FiLM (50\\% drop)",
+                abl_dir / "ablation_hero_aware_seed0" / "summary.json",
+                False,
+            ),
+            (
+                "Temporal Rate: $1/60\\,\\mathrm{Hz}$",
+                abl_dir / "ablation_rate_60s_seed0" / "summary.json",
+                False,
+            ),
+        ]
+        hi_a = [True, True, False, True, True, True]
+        amat: list[list[float]] = []
+        for _, sp, _ in abl_specs:
+            r = read_json(sp)
+            b1m = _as_map(_as_map(r.get("b1_retrieval")).get("event_tag_masked"))
+            amat.append(
+                [
+                    _fval(b1m.get("recall_at_5")),
+                    _fval(b1m.get("mAP")),
+                    _fval(_as_map(_as_map(r.get("b4a_winprob")).get("frac_100")).get("log_loss")),
+                    _fval(_as_map(_as_map(r.get("b4a_winprob")).get("frac_010")).get("auroc")),
+                    _fval(
+                        _as_map(_as_map(r.get("b4b_vaep")).get("frac_100")).get(
+                            "macro_objective_auprc"
+                        )
+                    ),
+                    _fval(_as_map(_as_map(r.get("b4c_teamfight")).get("k_5s")).get("auroc")),
+                ]
+            )
+        abest = [
+            max(row[i] for row in amat) if hi_a[i] else min(row[i] for row in amat)
+            for i in range(6)
+        ]
+        alines = [
+            "\\begin{tabular}{@{}l c c c c c c@{}}",
+            "\\toprule",
+            (
+                "\\textbf{Ablation Arm (7.40 \\texttt{val})} & B1M R@5 & B1M mAP "
+                "& B4a NLL & B4a$_{10\\%}$ AUC & B4b AP & B4c$_{5\\mathrm{s}}$ \\\\"
+            ),
+            "\\midrule",
+        ]
+        for ri, (lbl, _, add_mid) in enumerate(abl_specs):
+            cells = [_fmt_cell(amat[ri][ci], abest[ci], -1, False) for ci in range(6)]
+            alines.append(f"{lbl} & " + " & ".join(cells) + " \\\\")
+            if add_mid:
+                alines.append("\\midrule")
+        alines.extend(["\\bottomrule", "\\end{tabular}"])
+        p_abl = out_dir / "paper_ablations.tex"
+        p_abl.write_text("\n".join(alines) + "\n", encoding="utf-8")
+        written["paper_ablations_tex"] = p_abl
+
+    # 5. Trilha A Fairness & Probing Diagnostics Table (pro_740 val)
+    t_a_fair = results_root / "stage3_trilha_a" / "flat_stmae_fair_seed0" / "summary.json"
+    t_a_diag = results_root / "stage3_trilha_a" / "diagnostics" / "summary.json"
+    if t_a_fair.exists() and t_a_diag.exists():
+        m_val = read_json(results_root / "stage15c" / "moba2vec_v3_seed0" / "summary.json")
+        f_orig = read_json(results_root / "stage1a" / "flat_stmae_seed0" / "summary.json")
+        f_fair = read_json(t_a_fair)
+        diag = read_json(t_a_diag)
+        l_reg = _as_map(diag.get("lgbm_regularized_b4a_val"))
+        mlp = _as_map(diag.get("mlp_b4b_probe_moba2vec_val"))
+        b3d = _as_map(diag.get("b3_distributional_moba2vec_val"))
+
+        def _s(v: object) -> str:
+            x = _fval(v)
+            if x != x:
+                return "--"
+            txt = f"{x:.3f}"
+            return txt[1:] if txt.startswith("0.") else txt
+
+        def _row_model(lbl: str, r: Mapping[str, object]) -> str:
+            b1m = _as_map(_as_map(r.get("b1_retrieval")).get("event_tag_masked"))
+            a100 = _as_map(_as_map(r.get("b4a_winprob")).get("frac_100"))
+            a010 = _as_map(_as_map(r.get("b4a_winprob")).get("frac_010"))
+            b100 = _as_map(_as_map(r.get("b4b_vaep")).get("frac_100"))
+            b010 = _as_map(_as_map(r.get("b4b_vaep")).get("frac_010"))
+            c5 = _as_map(_as_map(r.get("b4c_teamfight")).get("k_5s"))
+            return (
+                f"{lbl} & {_s(b1m.get('recall_at_5'))} & {_s(a100.get('log_loss'))} "
+                f"& {_s(a010.get('log_loss'))} & {_s(a010.get('ece'))} "
+                f"& {_s(b100.get('macro_objective_auprc'))} "
+                f"& {_s(b010.get('macro_objective_auprc'))} & {_s(c5.get('auroc'))} \\\\"
+            )
+
+        mlp_100 = _s(_as_map(mlp.get("frac_100")).get("macro_objective_auprc"))
+        mlp_010 = _s(_as_map(mlp.get("frac_010")).get("macro_objective_auprc"))
+        flines = [
+            "\\begin{tabular}{@{}l c cc c cc c@{}}",
+            "\\toprule",
+            (
+                "\\textbf{Fairness / Diagnostic Arm (7.40 \\texttt{val})} "
+                "& B1M R@5 & B4a & B4a$_{10\\%}$ & ECE$_{10\\%}$ "
+                "& B4b & B4b$_{10\\%}$ & B4c$_{5\\mathrm{s}}$ \\\\"
+            ),
+            "\\midrule",
+            _row_model("\\flatmae{} (25ep, bidir, 19.9M)", f_orig),
+            _row_model("\\flatmae{}-Fair (35ep, causal, +CL, 20.3M)", f_fair),
+            _row_model("\\textbf{\\moba{} v3 (Linear, 12.95M)}", m_val),
+            (
+                "\\moba{} v3 + 2-Layer MLP (Frozen) & -- & -- & -- & -- "
+                f"& \\textbf{{{mlp_100}}} & \\textbf{{{mlp_010}}} & -- \\\\"
+            ),
+            (
+                "LightGBM 1\\,Hz Regularized (+EarlyStop) & -- "
+                f"& {_s(_as_map(l_reg.get('frac_100')).get('log_loss'))} "
+                f"& {_s(_as_map(l_reg.get('frac_010')).get('log_loss'))} "
+                f"& {_s(_as_map(l_reg.get('frac_010')).get('ece'))} & -- & -- & -- \\\\"
+            ),
+            "\\bottomrule",
+            "\\end{tabular}",
+        ]
+        p_fair = out_dir / "paper_fairness.tex"
+        p_fair.write_text("\n".join(flines) + "\n", encoding="utf-8")
+        written["paper_fairness_tex"] = p_fair
+
+        # 6. B3 Distributional + B1 Roshan/Archetype mini-summary
+        b3_gem = _as_map(_as_map(b3d.get("gem_p3")).get("b3b_confounder_controlled"))
+        b3_ot = _as_map(_as_map(b3d.get("sinkhorn_ot")).get("b3b_confounder_controlled"))
+        _ = (b3_gem, b3_ot)
 
     return written
 

@@ -1,0 +1,17 @@
+\begin{tabular}{@{}l c cc ccc ccc cc ccc@{}}
+\toprule
+& \textbf{B1F} & \multicolumn{2}{c}{\textbf{B1 Masked}} & \multicolumn{3}{c}{\textbf{B4a (100\%)}} & \multicolumn{3}{c}{\textbf{B4a (10\%)}} & \multicolumn{2}{c}{\textbf{B4b (100\%)}} & \multicolumn{3}{c}{\textbf{B4c Fight AUC}} \\
+\cmidrule(lr){2-2}\cmidrule(lr){3-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-12}\cmidrule(lr){13-15}
+\textbf{Model (7.40$\to$7.41)} & R@5$\uparrow$ & R@5$\uparrow$ & mAP$\uparrow$ & NLL$\downarrow$ & Brier$\downarrow$ & AUC$\uparrow$ & NLL$\downarrow$ & AUC$\uparrow$ & ECE$\downarrow$ & AP$\uparrow$ & RMSE$\downarrow$ & $0\mathrm{s}$ & $3\mathrm{s}$ & $5\mathrm{s}$ \\
+\midrule
+Draft-Only (Conf.) & .296 & .296 & .068 & .998 & .315 & .531 & 1.115 & .543 & .286 & .071 & .340 & .522 & .522 & .522 \\
+Duration+Score (Conf.) & .489 & .503 & .109 & .439 & .145 & .874 & \textbf{.443} & \textbf{.874} & .041 & .119 & .335 & .679 & .683 & .686 \\
+Economy-Only (Conf.) & .460 & .460 & .072 & .439 & .144 & .875 & .449 & .873 & .047 & .124 & .333 & .681 & .692 & .702 \\
+\midrule
+Tabular 1/60\,Hz (PCA/LGBM) & .690 & .656 & .130 & .438 & .146 & .871 & .537 & .850 & .102 & .307 & .331 & .685 & .686 & .684 \\
+Tabular 1\,Hz (PCA/LGBM) & \textbf{.872} & \textbf{.761} & \textbf{.167} & \textbf{.431} & .144 & .876 & .548 & .853 & .110 & \textbf{.500} & \textbf{.320} & .712 & .730 & .745 \\
+\midrule
+\flatmae{} (19.9M, Frozen) & .624 & .601 & \underline{.124} & .454 & .151 & .867 & .547 & .819 & .074 & .399 & .327 & .717 & .735 & .748 \\
+\textbf{\moba{} v3 (12.95M)} & \underline{.779} & \underline{.719} & .116 & \underline{\textbf{.431}} & \underline{\textbf{.143}} & \underline{\textbf{.878}} & \underline{.454} & \underline{.867} & \underline{\textbf{.037}} & \underline{.440} & \underline{.325} & \underline{\textbf{.723}} & \underline{\textbf{.744}} & \underline{\textbf{.759}} \\
+\bottomrule
+\end{tabular}

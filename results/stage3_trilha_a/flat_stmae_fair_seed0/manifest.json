@@ -1,0 +1,61 @@
+{
+  "config": {
+    "data": {
+      "core_pro_only": true,
+      "drop_networth": false,
+      "eval_partition": "val",
+      "modality": "full",
+      "shard_profile": "pro_740",
+      "split_name": "split_b_cross_patch",
+      "stride_s": 15,
+      "temporal_step_s": 1,
+      "window_s": 30
+    },
+    "eval": {
+      "b1_distractor_ratio": 5,
+      "b4b_step_s": 30,
+      "batch_size": 256,
+      "bootstrap_resamples": 2000,
+      "label_fractions": [
+        1.0,
+        0.1
+      ],
+      "num_workers": 4
+    },
+    "experiment": {
+      "arm": "flat_stmae",
+      "run_name": "flat_stmae_fair_seed0",
+      "seed": 0,
+      "stage": 1,
+      "stage_dir": "stage3_trilha_a"
+    },
+    "model": {
+      "d_model": 512,
+      "dropout": 0.0,
+      "include_edges_cl": true,
+      "num_heads": 8,
+      "num_layers": 6,
+      "preset": "base"
+    },
+    "train": {
+      "batch_matches": 32,
+      "causal_prob": 0.35,
+      "enable_t_swap": true,
+      "epochs": 35,
+      "grad_clip": 1.0,
+      "lr": 0.0003,
+      "mask_ratio": 0.45,
+      "num_workers": 4,
+      "segments_per_match": 4,
+      "suffix_prob": 0.5,
+      "use_amp_bf16": true,
+      "warmup_epochs": 2,
+      "weight_decay": 0.05
+    }
+  },
+  "config_path": "configs/stage3_flat_stmae_fair.toml",
+  "config_sha256_prefix": "49434d136758",
+  "device": "cuda",
+  "git_sha": "8329d61",
+  "timestamp_utc": "2026-11-30T11:41:51Z"
+}

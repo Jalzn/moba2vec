@@ -13,6 +13,7 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.axes import Axes  # noqa: E402
 
 from moba2vec.config import read_json  # noqa: E402
 
@@ -662,6 +663,174 @@ def make_fig5_ssl_diagnostics(results_root: Path, out_dir: Path) -> Path:
     return out_path
 
 
+def _draw_minimap_panel(
+    ax: Axes,
+    panel_data: Mapping[str, object],
+    *,
+    title: str,
+    show_legend: bool = False,
+) -> None:
+    """Render a stylized 2D Dota 2 minimap with 1 Hz trajectories, entities, and combat arcs."""
+    ax.set_facecolor("#F6F8F5")
+    # Diagonal river band (x + y = 0)
+    rx = np.linspace(-1.05, 1.05, 50)
+    ax.fill_between(rx, -rx - 0.10, -rx + 0.10, color="#DCEEF8", alpha=0.7, zorder=0)
+    ax.plot([-1.05, 1.05], [1.05, -1.05], color="#9CCAE8", linewidth=0.7, linestyle=":", zorder=1)
+    # Radiant & Dire base corners
+    ax.scatter([-0.82], [-0.82], s=55, marker="s", color=C_MOBA, alpha=0.25, zorder=1)
+    ax.scatter([0.82], [0.82], s=55, marker="s", color=C_FLAT, alpha=0.25, zorder=1)
+
+    # Map entities (buildings, Roshan, wards)
+    entities = cast(list[Mapping[str, object]], panel_data.get("map_entities", []))
+    for ent in entities:
+        ex, ey = _f(ent.get("x")), _f(ent.get("y"))
+        side = _f(ent.get("side"))
+        col = C_MOBA if side < -0.5 else (C_FLAT if side > 0.5 else "#6A3D9A")
+        if _f(ent.get("is_roshan")) > 0.5:
+            ax.scatter(
+                [ex], [ey], s=42, marker="*", color="#6A3D9A", edgecolor="black", lw=0.4, zorder=3
+            )
+        elif _f(ent.get("is_ward")) > 0.5:
+            ax.scatter([ex], [ey], s=14, marker="^", color=col, alpha=0.7, zorder=2)
+        elif _f(ent.get("is_building")) > 0.5:
+            ax.scatter([ex], [ey], s=12, marker="s", color=col, alpha=0.35, zorder=2)
+
+    pos_x = np.asarray(panel_data.get("pos_x", []), dtype=np.float64)  # (T, 10)
+    pos_y = np.asarray(panel_data.get("pos_y", []), dtype=np.float64)
+    if pos_x.ndim == 2 and pos_x.shape[0] >= 2:
+        t_len = pos_x.shape[0]
+        k0_idx = min(t_len - 1, max(0, t_len - 6))
+        for h in range(10):
+            col = C_MOBA if h < 5 else C_FLAT
+            lbl = None
+            if show_legend and h == 0:
+                lbl = "Radiant (5)"
+            elif show_legend and h == 5:
+                lbl = "Dire (5)"
+            ax.plot(pos_x[:, h], pos_y[:, h], color=col, linewidth=1.1, alpha=0.75, zorder=4)
+            ax.scatter(
+                [pos_x[k0_idx, h]],
+                [pos_y[k0_idx, h]],
+                s=22,
+                color=col,
+                edgecolor="white",
+                linewidth=0.5,
+                zorder=5,
+                label=lbl,
+            )
+            # Arrowhead at end of trajectory
+            ax.annotate(
+                "",
+                xy=(pos_x[-1, h], pos_y[-1, h]),
+                xytext=(pos_x[-2, h], pos_y[-2, h]),
+                arrowprops={
+                    "arrowstyle": "->",
+                    "color": col,
+                    "lw": 0.9,
+                    "shrinkA": 0,
+                    "shrinkB": 0,
+                },
+                zorder=5,
+            )
+
+        # Combat arcs (damage + CC in [0, +5s])
+        arcs = cast(list[Mapping[str, object]], panel_data.get("combat_arcs", []))
+        for arc in arcs[:12]:
+            src = int(_f(arc.get("src")))
+            dst = int(_f(arc.get("dst")))
+            if 0 <= src < 10 and 0 <= dst < 10:
+                ax.plot(
+                    [pos_x[k0_idx, src], pos_x[k0_idx, dst]],
+                    [pos_y[k0_idx, src], pos_y[k0_idx, dst]],
+                    color=C_LGBM60,
+                    linewidth=0.85,
+                    alpha=0.65,
+                    linestyle="-",
+                    zorder=3,
+                )
+
+    ax.set_xlim(-1.02, 1.02)
+    ax.set_ylim(-1.02, 1.02)
+    ax.set_aspect("equal", adjustable="box")
+    ax.set_xticks([-1.0, 0.0, 1.0])
+    ax.set_yticks([-1.0, 0.0, 1.0])
+    ax.set_xticklabels(["-1", "0", "+1"], fontsize=6.5)
+    ax.set_yticklabels(["-1", "0", "+1"], fontsize=6.5)
+    ax.set_title(title, fontsize=8.0)
+    if show_legend:
+        ax.legend(loc="upper left", frameon=True, framealpha=0.88, fontsize=6.2, handletextpad=0.3)
+
+
+def make_fig6_qualitative_case(results_root: Path, out_dir: Path) -> Path | None:
+    """Figure 6: Real Patch 7.41 even-gold teamfight case study + cross-patch masked retrieval."""
+    case_path = results_root / "stage3_trilha_a" / "diagnostics" / "qualitative_case_study.json"
+    if not case_path.exists():
+        return None
+    data = read_json(case_path)
+    q = _m(data["query"])
+    curves = _m(data["causal_curves"])
+    neighbors = cast(list[Mapping[str, object]], data["retrieved_event_tag_masked"])
+
+    fig, axes = plt.subplots(
+        1, 4, figsize=(11.2, 2.75), gridspec_kw={"width_ratios": [1.0, 1.35, 1.0, 1.0]}
+    )
+
+    # (a) Query teamfight minimap
+    dnw = _f(q.get("diff_net_worth_gold_at_k0"))
+    gmin = _f(q.get("game_min"))
+    winner = "Radiant" if _f(q.get("radiant_won_fight")) > 0.5 else "Dire"
+    _draw_minimap_panel(
+        axes[0],
+        q,
+        title=f"(a) Query 7.41 ({gmin:.1f}m, ΔNW={dnw:+.0f}g)\nWinner: {winner}",
+        show_legend=True,
+    )
+
+    # (b) Live causal curves (-30s to +25s)
+    ax = axes[1]
+    ts = np.asarray(curves["rel_seconds"], dtype=np.float64)
+    pm = np.asarray(curves["moba2vec_prob"], dtype=np.float64)
+    pl = np.asarray(curves["lgbm_1hz_prob"], dtype=np.float64)
+    pe = np.asarray(curves["economy_only_prob"], dtype=np.float64)
+    # Show probability of the actual fight winner so upward = more accurate
+    if _f(q.get("radiant_won_fight")) < 0.5:
+        pm, pl, pe = 1.0 - pm, 1.0 - pl, 1.0 - pe
+    ax.plot(ts, pm, color=C_MOBA, linewidth=2.1, label="MOBA2Vec v3 (Frozen)")
+    ax.plot(ts, pl, color=C_LGBM1, linewidth=1.6, linestyle="--", label="LightGBM 1 Hz (Sup.)")
+    ax.plot(ts, pe, color=C_ECON, linewidth=1.3, linestyle=":", label="Economy-Only")
+    ax.axhline(0.5, color="black", linewidth=0.6, alpha=0.35)
+    ax.axvline(0.0, color=C_FLAT, linewidth=1.0, linestyle="-.", alpha=0.8)
+    ax.axvline(5.0, color=C_V2, linewidth=0.9, linestyle=":", alpha=0.8)
+    ax.text(-1.2, 0.30, "k=0s", color=C_FLAT, fontsize=6.6, fontweight="bold", ha="right")
+    ax.text(6.0, 0.30, "k=5s", color=C_V2, fontsize=6.6, fontweight="bold", ha="left")
+    ax.set_xlim(-30, 25)
+    ax.set_ylim(0.0, 1.02)
+    ax.set_xlabel("Time Relative to Fight Onset (s)")
+    ax.set_ylabel("P(Actual Fight Winner)")
+    ax.set_title("(b) Live Causal Teamfight Forecast (1 Hz)", fontsize=8.0)
+    ax.legend(loc="lower right", frameon=True, framealpha=0.92, fontsize=6.2)
+
+    # (c) & (d) Retrieved neighbors under Event-Tag-Masked mode
+    for idx, panel_lbl in enumerate(("(c) Masked Retr.", "(d) Cross-Patch Retr.")):
+        if idx < len(neighbors):
+            nb = neighbors[idx]
+            sim = _f(nb.get("cosine_sim"))
+            patch = str(nb.get("patch", ""))
+            shared = int(_f(nb.get("shared_heroes")))
+            _draw_minimap_panel(
+                axes[2 + idx],
+                nb,
+                title=f"{panel_lbl} (Patch {patch})\ncos={sim:.2f}, shared heroes={shared}/10",
+                show_legend=False,
+            )
+
+    fig.tight_layout()
+    out_path = out_dir / "fig6_qualitative_case.pdf"
+    fig.savefig(out_path)
+    plt.close(fig)
+    return out_path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Generate all publication-grade paper PDF figures."
@@ -672,13 +841,16 @@ def main() -> None:
 
     _configure_style()
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    paths = [
+    paths: list[Path] = [
         make_fig1_cross_patch(args.results_root, args.out_dir),
         make_fig2_label_efficiency(args.results_root, args.out_dir),
         make_fig3_lobby_slot_audit(args.results_root, args.out_dir),
         make_fig4_ablations(args.results_root, args.out_dir),
         make_fig5_ssl_diagnostics(args.results_root, args.out_dir),
     ]
+    p6 = make_fig6_qualitative_case(args.results_root, args.out_dir)
+    if p6 is not None:
+        paths.append(p6)
     for p in paths:
         print(f"Generated figure -> {p}")
 

@@ -522,7 +522,16 @@ def train_flat_stmae(
 
             optimizer.zero_grad(set_to_none=True)
             with _autocast_ctx(device, cfg.use_amp_bf16):
-                loss, _ = model(h1, m1, mk1, e1, g1, mask_ratio=cfg.mask_ratio)
+                loss, _ = model(
+                    h1,
+                    m1,
+                    mk1,
+                    e1,
+                    g1,
+                    mask_ratio=cfg.mask_ratio,
+                    suffix_prob=cfg.suffix_prob,
+                    causal_prob=cfg.causal_prob,
+                )
             loss.backward()
             if cfg.grad_clip > 0.0:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)

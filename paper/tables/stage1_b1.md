@@ -18,6 +18,7 @@
 | stage2_ablations/ablation_rate_60s_seed0 | 0.114 | 0.647 | 0.184 | 0.100 | 0.622 | 0.173 |
 | stage2_ablations/ablation_st_cl_seed0 | 0.132 | 0.785 | 0.287 | 0.113 | 0.719 | 0.247 |
 | stage2_ablations/ablation_st_only_seed0 | 0.130 | 0.775 | 0.272 | 0.107 | 0.704 | 0.237 |
+| stage3_trilha_a/flat_stmae_fair_seed0 | 0.124 | 0.616 | 0.179 | 0.123 | 0.610 | 0.173 |
 | stage4_patch741/confounders_patch741_seed0:draft_only | 0.068 | 0.296 | 0.109 | 0.068 | 0.296 | 0.109 |
 | stage4_patch741/confounders_patch741_seed0:duration_score | 0.110 | 0.489 | 0.118 | 0.109 | 0.503 | 0.116 |
 | stage4_patch741/confounders_patch741_seed0:economy_only | 0.072 | 0.460 | 0.145 | 0.072 | 0.460 | 0.145 |
