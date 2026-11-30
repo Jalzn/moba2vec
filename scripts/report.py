@@ -382,8 +382,8 @@ def generate_paper_latex_tables(results_root: Path, out_dir: Path) -> dict[str, 
             ("Economy-Only (Conf.)", _as_map(conf.get("economy_only")), False, True),
             ("Tabular 1/60\\,Hz (PCA/LGBM)", lgb60, False, False),
             ("Tabular 1\\,Hz (PCA/LGBM)", lgb1, False, True),
-            ("\\flatmae{} (19.9M, Frozen)", flat, True, False),
-            ("\\textbf{\\moba{} v3 (12.95M)}", moba, True, False),
+            ("\\flatmae{} (19.90M, Frozen)", flat, True, False),
+            ("\\textbf{\\moba{} (12.95M, Frozen)}", moba, True, False),
         ]
 
         # Metric extractors: (getter, higher_is_better)
@@ -458,7 +458,8 @@ def generate_paper_latex_tables(results_root: Path, out_dir: Path) -> dict[str, 
                 "\\textbf{Model (7.40$\\to$7.41)} & R@5$\\uparrow$ & R@5$\\uparrow$ "
                 "& mAP$\\uparrow$ & NLL$\\downarrow$ & Brier$\\downarrow$ & AUC$\\uparrow$ "
                 "& NLL$\\downarrow$ & AUC$\\uparrow$ & ECE$\\downarrow$ & AP$\\uparrow$ "
-                "& RMSE$\\downarrow$ & $0\\mathrm{s}$ & $3\\mathrm{s}$ & $5\\mathrm{s}$ \\\\"
+                "& RMSE$\\downarrow$ & $0\\,\\mathrm{s}$ & $3\\,\\mathrm{s}$ "
+                "& $5\\,\\mathrm{s}$ \\\\"
             ),
             "\\midrule",
         ]
@@ -497,7 +498,7 @@ def generate_paper_latex_tables(results_root: Path, out_dir: Path) -> dict[str, 
             "\\cmidrule(lr){2-4}\\cmidrule(lr){5-6}",
             (
                 "\\textbf{B4b Objective Group} & \\flatmae{} & LGBM 1\\,Hz "
-                "& \\moba{} v3 & LGBM 1\\,Hz & \\moba{} v3 \\\\"
+                "& \\moba{} & LGBM 1\\,Hz & \\moba{} \\\\"
             ),
             "\\midrule",
         ]
@@ -567,27 +568,26 @@ def generate_paper_latex_tables(results_root: Path, out_dir: Path) -> dict[str, 
             "\\begin{tabular}{@{}l c c c c c c@{}}",
             "\\toprule",
             (
-                "\\textbf{Variant (Patch 7.40 \\texttt{val})} & RankMe & B1M R@5 "
-                "& B4a NLL & B4a$_{10\\%}$ NLL & B4b AP & B4c$_{5\\mathrm{s}}$ \\\\"
+                "\\textbf{Variant (Patch 7.40 \\texttt{val})} & RankMe & B1M R@5$\\uparrow$ "
+                "& B4a NLL$\\downarrow$ & B4a$_{10\\%}$ NLL$\\downarrow$ "
+                "& B4b AP$\\uparrow$ & B4c$_{5\\mathrm{s}}$$\\uparrow$ \\\\"
             ),
             "\\midrule",
-            f"v1 MVP ($\\lambda_{{\\mathrm{{vc}}}}{{=}}.10$) & {rk_v1:.1f} & "
+            f"Base ($\\lambda_{{\\mathrm{{vc}}}}{{=}}0.10$) & {rk_v1:.1f} & "
             + " & ".join(_s3(x) for x in c_v1)
             + " \\\\",
-            f"v2 Diag.\\ ($\\lambda_{{\\mathrm{{vc}}}}{{=}}1.0$, noise) & {rk_v2:.1f} & "
+            f"High-VICReg ($\\lambda_{{\\mathrm{{vc}}}}{{=}}1.00$) & {rk_v2:.1f} & "
             + " & ".join(_s3(x) for x in c_v2)
             + " \\\\",
             "\\midrule",
-            f"v3 Final (seed 0) & {rk_v3s[0]:.1f} & "
+            f"\\moba{{}} (seed 0) & {rk_v3s[0]:.1f} & "
             + " & ".join(_s3(x) for x in c_v3s[0])
             + " \\\\",
-            f"\\textbf{{v3 3-Seed Mean}} & \\textbf{{{float(np.mean(rk_v3s)):.1f}}} & "
-            + " & ".join(f"\\textbf{{{_s3(x)}}}" for x in c_mean)
+            f"\\textbf{{\\moba{{}} 3-Seed Mean}} & {float(np.mean(rk_v3s)):.1f} & "
+            + " & ".join(_s3(x) for x in c_mean)
             + " \\\\",
             f"\\ \\ $\\pm$ Std (seeds 0,1,2) & $\\pm${float(np.std(rk_v3s, ddof=1)):.1f} & "
-            + " & ".join(
-                f"$\\pm${_s3(x)}" if i < 4 else f"$\\pm${x:.4f}"[0:] for i, x in enumerate(c_std)
-            )
+            + " & ".join(f"$\\pm${_s3(x)}" if x >= 0.0005 else "$<$.001" for x in c_std)
             + " \\\\",
             "\\bottomrule",
             "\\end{tabular}",
@@ -601,7 +601,7 @@ def generate_paper_latex_tables(results_root: Path, out_dir: Path) -> dict[str, 
     if (abl_dir / "ablation_rate_60s_seed0" / "summary.json").exists():
         abl_specs = [
             (
-                "\\textbf{Full \\moba{} v3}",
+                "\\textbf{Full \\moba{}}",
                 results_root / "stage15c" / "moba2vec_v3_seed0" / "summary.json",
                 True,
             ),
@@ -664,8 +664,9 @@ def generate_paper_latex_tables(results_root: Path, out_dir: Path) -> dict[str, 
             "\\begin{tabular}{@{}l c c c c c c@{}}",
             "\\toprule",
             (
-                "\\textbf{Ablation Arm (7.40 \\texttt{val})} & B1M R@5 & B1M mAP "
-                "& B4a NLL & B4a$_{10\\%}$ AUC & B4b AP & B4c$_{5\\mathrm{s}}$ \\\\"
+                "\\textbf{Ablation Arm (7.40 \\texttt{val})} & B1M R@5$\\uparrow$ "
+                "& B1M mAP$\\uparrow$ & B4a NLL$\\downarrow$ & B4a$_{10\\%}$ AUC$\\uparrow$ "
+                "& B4b AP$\\uparrow$ & B4c$_{5\\mathrm{s}}$$\\uparrow$ \\\\"
             ),
             "\\midrule",
         ]
@@ -694,59 +695,222 @@ def generate_paper_latex_tables(results_root: Path, out_dir: Path) -> dict[str, 
         def _s(v: object) -> str:
             x = _fval(v)
             if x != x:
-                return "--"
+                return "---"
             txt = f"{x:.3f}"
             return txt[1:] if txt.startswith("0.") else txt
 
-        def _row_model(lbl: str, r: Mapping[str, object]) -> str:
+        def _fvals_model(r: Mapping[str, object]) -> list[float]:
             b1m = _as_map(_as_map(r.get("b1_retrieval")).get("event_tag_masked"))
             a100 = _as_map(_as_map(r.get("b4a_winprob")).get("frac_100"))
             a010 = _as_map(_as_map(r.get("b4a_winprob")).get("frac_010"))
             b100 = _as_map(_as_map(r.get("b4b_vaep")).get("frac_100"))
             b010 = _as_map(_as_map(r.get("b4b_vaep")).get("frac_010"))
             c5 = _as_map(_as_map(r.get("b4c_teamfight")).get("k_5s"))
-            return (
-                f"{lbl} & {_s(b1m.get('recall_at_5'))} & {_s(a100.get('log_loss'))} "
-                f"& {_s(a010.get('log_loss'))} & {_s(a010.get('ece'))} "
-                f"& {_s(b100.get('macro_objective_auprc'))} "
-                f"& {_s(b010.get('macro_objective_auprc'))} & {_s(c5.get('auroc'))} \\\\"
-            )
+            return [
+                _fval(b1m.get("recall_at_5")),
+                _fval(a100.get("log_loss")),
+                _fval(a010.get("log_loss")),
+                _fval(a010.get("ece")),
+                _fval(b100.get("macro_objective_auprc")),
+                _fval(b010.get("macro_objective_auprc")),
+                _fval(c5.get("auroc")),
+            ]
 
-        mlp_100 = _s(_as_map(mlp.get("frac_100")).get("macro_objective_auprc"))
-        mlp_010 = _s(_as_map(mlp.get("frac_010")).get("macro_objective_auprc"))
+        fair_rows: list[tuple[str, list[float]]] = [
+            ("\\flatmae{} (25 ep, bidir, 19.90M)", _fvals_model(f_orig)),
+            ("\\flatmae{}-Fair (35 ep, causal, +CL, 20.31M)", _fvals_model(f_fair)),
+            ("\\textbf{\\moba{} (Linear, 12.95M)}", _fvals_model(m_val)),
+            (
+                "\\moba{} + 2-Layer MLP (Frozen)",
+                [
+                    float("nan"),
+                    float("nan"),
+                    float("nan"),
+                    float("nan"),
+                    _fval(_as_map(mlp.get("frac_100")).get("macro_objective_auprc")),
+                    _fval(_as_map(mlp.get("frac_010")).get("macro_objective_auprc")),
+                    float("nan"),
+                ],
+            ),
+            (
+                "LightGBM 1\\,Hz Regularized (+EarlyStop)",
+                [
+                    float("nan"),
+                    _fval(_as_map(l_reg.get("frac_100")).get("log_loss")),
+                    _fval(_as_map(l_reg.get("frac_010")).get("log_loss")),
+                    _fval(_as_map(l_reg.get("frac_010")).get("ece")),
+                    float("nan"),
+                    float("nan"),
+                    float("nan"),
+                ],
+            ),
+        ]
+        hi_f = [True, False, False, False, True, True, True]
+        best_f = [
+            max(r[i] for _, r in fair_rows if r[i] == r[i])
+            if hi_f[i]
+            else min(r[i] for _, r in fair_rows if r[i] == r[i])
+            for i in range(7)
+        ]
+
         flines = [
             "\\begin{tabular}{@{}l c cc c cc c@{}}",
             "\\toprule",
             (
                 "\\textbf{Fairness / Diagnostic Arm (7.40 \\texttt{val})} "
-                "& B1M R@5 & B4a & B4a$_{10\\%}$ & ECE$_{10\\%}$ "
-                "& B4b & B4b$_{10\\%}$ & B4c$_{5\\mathrm{s}}$ \\\\"
+                "& B1M R@5$\\uparrow$ & B4a NLL$\\downarrow$ & B4a$_{10\\%}$ NLL$\\downarrow$ "
+                "& ECE$_{10\\%}$$\\downarrow$ & B4b AP$\\uparrow$ "
+                "& B4b$_{10\\%}$ AP$\\uparrow$ & B4c$_{5\\mathrm{s}}$$\\uparrow$ \\\\"
             ),
             "\\midrule",
-            _row_model("\\flatmae{} (25ep, bidir, 19.9M)", f_orig),
-            _row_model("\\flatmae{}-Fair (35ep, causal, +CL, 20.3M)", f_fair),
-            _row_model("\\textbf{\\moba{} v3 (Linear, 12.95M)}", m_val),
-            (
-                "\\moba{} v3 + 2-Layer MLP (Frozen) & -- & -- & -- & -- "
-                f"& \\textbf{{{mlp_100}}} & \\textbf{{{mlp_010}}} & -- \\\\"
-            ),
-            (
-                "LightGBM 1\\,Hz Regularized (+EarlyStop) & -- "
-                f"& {_s(_as_map(l_reg.get('frac_100')).get('log_loss'))} "
-                f"& {_s(_as_map(l_reg.get('frac_010')).get('log_loss'))} "
-                f"& {_s(_as_map(l_reg.get('frac_010')).get('ece'))} & -- & -- & -- \\\\"
-            ),
-            "\\bottomrule",
-            "\\end{tabular}",
         ]
+        for lbl, vals in fair_rows:
+            cells = [
+                "---" if v != v else _fmt_cell(v, best_f[ci], -1, False)
+                for ci, v in enumerate(vals)
+            ]
+            flines.append(f"{lbl} & " + " & ".join(cells) + " \\\\")
+        flines.extend(["\\bottomrule", "\\end{tabular}"])
         p_fair = out_dir / "paper_fairness.tex"
         p_fair.write_text("\n".join(flines) + "\n", encoding="utf-8")
         written["paper_fairness_tex"] = p_fair
 
-        # 6. B3 Distributional + B1 Roshan/Archetype mini-summary
-        b3_gem = _as_map(_as_map(b3d.get("gem_p3")).get("b3b_confounder_controlled"))
-        b3_ot = _as_map(_as_map(b3d.get("sinkhorn_ot")).get("b3b_confounder_controlled"))
-        _ = (b3_gem, b3_ot)
+        # 6. Unified B3 Team Fingerprinting + S5xS5 Audit + Distributional Aggregation Table
+        b3_audit_path = results_root / "stage2_audits" / "b3_lobby_order_audit" / "summary.json"
+        s2_moba_path = results_root / "stage2" / "moba2vec_v3_s2_seed0" / "summary.json"
+        s2_flat_path = results_root / "stage2" / "flat_stmae_s2_seed0" / "summary.json"
+        if b3_audit_path.exists() and s2_moba_path.exists() and s2_flat_path.exists():
+            b3_aud = _as_map(read_json(b3_audit_path).get("results"))
+            s2_m = read_json(s2_moba_path)
+            s2_f = read_json(s2_flat_path)
+
+            def _ci_str(sub: Mapping[str, object], bold_val: bool = False) -> str:
+                m = _s(sub.get("mAP"))
+                ci_raw = sub.get("mAP_ci95")
+                if isinstance(ci_raw, list) and len(ci_raw) == 2:
+                    lo, hi = _s(ci_raw[0]), _s(ci_raw[1])
+                    m_txt = f"\\textbf{{{m}}}" if bold_val else m
+                    return f"{m_txt} [{lo},{hi}]"
+                return f"\\textbf{{{m}}}" if bold_val else m
+
+            f_orig_b3 = _as_map(
+                _as_map(_as_map(b3_aud.get("flat_stmae")).get("original_pid_order")).get(
+                    "b3b_confounder_controlled"
+                )
+            )
+            f_perm_b3 = _as_map(
+                _as_map(_as_map(b3_aud.get("flat_stmae")).get("permuted_s5_x_s5")).get(
+                    "b3b_confounder_controlled"
+                )
+            )
+            m_l2_b3 = _as_map(
+                _as_map(s2_m.get("b3_match_encoder")).get("b3b_confounder_controlled")
+            )
+            m_mp_orig = _as_map(
+                _as_map(_as_map(b3_aud.get("moba2vec_v3")).get("original_pid_order")).get(
+                    "b3b_confounder_controlled"
+                )
+            )
+            m_mp_perm = _as_map(
+                _as_map(_as_map(b3_aud.get("moba2vec_v3")).get("permuted_s5_x_s5")).get(
+                    "b3b_confounder_controlled"
+                )
+            )
+
+            f_mp_cka = _as_map(s2_f.get("b3_mean_pool"))
+            m_l2_cka = _as_map(s2_m.get("b3_match_encoder"))
+            m_mp_cka = _as_map(s2_m.get("b3_mean_pool"))
+
+            # Panel B: Distributional aggregators under identical evaluator (n=640)
+            d_mp = _as_map(b3d.get("mean_pool"))
+            d_ms = _as_map(b3d.get("mean_std_concat"))
+            d_ot = _as_map(b3d.get("sinkhorn_ot"))
+            d_gm = _as_map(b3d.get("gem_p3"))
+
+            def _panel_b_row(
+                lbl: str,
+                entry: Mapping[str, object],
+                *,
+                best_r5: bool = False,
+                best_map: bool = False,
+                best_dcka: bool = False,
+                best_ecka: bool = False,
+                has_vec: bool = True,
+            ) -> str:
+                sub = _as_map(entry.get("b3b_confounder_controlled"))
+                r5 = _s(sub.get("recall_at_5"))
+                r5_p = f"\\textbf{{{r5}}}" if best_r5 else r5
+                map_o = _ci_str(sub, bold_val=False)
+                map_p = _ci_str(sub, bold_val=best_map)
+                if has_vec:
+                    dc = _s(entry.get("linear_cka_vs_draft"))
+                    ec = _s(entry.get("linear_cka_vs_economy"))
+                    dc_t = f"\\textbf{{{dc}}}" if best_dcka else dc
+                    ec_t = f"\\textbf{{{ec}}}" if best_ecka else ec
+                else:
+                    dc_t, ec_t = "---", "---"
+                return f"{lbl} & {r5} & {map_o} & {r5_p} & {map_p} & {dc_t} & {ec_t} \\\\"
+
+            b3_lines = [
+                "\\begin{tabular}{@{}l cc cc cc@{}}",
+                "\\toprule",
+                (
+                    "& \\multicolumn{2}{c}{\\textbf{Original \\texttt{pid 0..9}}} "
+                    "& \\multicolumn{2}{c}{\\textbf{Permuted $S_5{\\times}S_5$}} "
+                    "& \\multicolumn{2}{c}{\\textbf{Lin.\\ CKA}$\\downarrow$} \\\\"
+                ),
+                "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}",
+                (
+                    "\\textbf{Model / Aggregator} & R@5$\\uparrow$ & mAP [95\\% CI]$\\uparrow$ "
+                    "& R@5$\\uparrow$ & mAP [95\\% CI]$\\uparrow$ & Draft & Econ \\\\"
+                ),
+                "\\midrule",
+                (
+                    "\\multicolumn{7}{@{}l}{\\textit{Panel A: "
+                    "$S_5{\\times}S_5$ Slot-Order Audit ($n{=}646$ queries)}} \\\\"
+                ),
+                (
+                    f"\\flatmae{{}} (MeanPool) & {_s(f_orig_b3.get('recall_at_5'))} "
+                    f"& {_ci_str(f_orig_b3)} & {_s(f_perm_b3.get('recall_at_5'))} "
+                    f"& {_ci_str(f_perm_b3)} "
+                    f"& {_s(f_mp_cka.get('linear_cka_vs_draft'))} "
+                    f"& {_s(f_mp_cka.get('linear_cka_vs_economy'))} \\\\"
+                ),
+                (
+                    f"\\moba{{}} (L2 Transf.) & {_s(m_l2_b3.get('recall_at_5'))} "
+                    f"& {_ci_str(m_l2_b3)} & {_s(m_l2_b3.get('recall_at_5'))} "
+                    f"& {_ci_str(m_l2_b3)} "
+                    f"& \\textbf{{{_s(m_l2_cka.get('linear_cka_vs_draft'))}}} "
+                    f"& {_s(m_l2_cka.get('linear_cka_vs_economy'))} \\\\"
+                ),
+                (
+                    f"\\textbf{{\\moba{{}} (MeanPool)}} & {_s(m_mp_orig.get('recall_at_5'))} "
+                    f"& {_ci_str(m_mp_orig)} "
+                    f"& \\textbf{{{_s(m_mp_perm.get('recall_at_5'))}}} "
+                    f"& {_ci_str(m_mp_perm, bold_val=True)} "
+                    f"& {_s(m_mp_cka.get('linear_cka_vs_draft'))} "
+                    f"& \\textbf{{{_s(m_mp_cka.get('linear_cka_vs_economy'))}}} \\\\"
+                ),
+                "\\midrule",
+                (
+                    "\\multicolumn{7}{@{}l}{\\textit{Panel B: "
+                    "Training-Free Distributional Aggregators (Frozen \\moba{}, $n{=}640$)}} \\\\"
+                ),
+                _panel_b_row("\\moba{} (MeanPool)", d_mp, best_dcka=True, best_ecka=True),
+                _panel_b_row("\\moba{} (Mean+Std)", d_ms),
+                _panel_b_row("\\moba{} (Sinkhorn OT)", d_ot, has_vec=False),
+                _panel_b_row(
+                    "\\textbf{\\moba{} (GeM $p{=}3$)}",
+                    d_gm,
+                    best_r5=True,
+                    best_map=True,
+                ),
+                "\\bottomrule",
+                "\\end{tabular}",
+            ]
+            p_b3 = out_dir / "paper_b3.tex"
+            p_b3.write_text("\n".join(b3_lines) + "\n", encoding="utf-8")
+            written["paper_b3_tex"] = p_b3
 
     return written
 

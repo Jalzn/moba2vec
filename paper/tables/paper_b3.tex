@@ -1,0 +1,18 @@
+\begin{tabular}{@{}l cc cc cc@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{Original \texttt{pid 0..9}}} & \multicolumn{2}{c}{\textbf{Permuted $S_5{\times}S_5$}} & \multicolumn{2}{c}{\textbf{Lin.\ CKA}$\downarrow$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Model / Aggregator} & R@5$\uparrow$ & mAP [95\% CI]$\uparrow$ & R@5$\uparrow$ & mAP [95\% CI]$\uparrow$ & Draft & Econ \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Panel A: $S_5{\times}S_5$ Slot-Order Audit ($n{=}646$ queries)}} \\
+\flatmae{} (MeanPool) & .505 & .236 [.215,.257] & .170 & .084 [.076,.093] & .132 & .007 \\
+\moba{} (L2 Transf.) & .176 & .085 [.076,.094] & .176 & .085 [.076,.094] & \textbf{.084} & .006 \\
+\textbf{\moba{} (MeanPool)} & .218 & .100 [.089,.111] & \textbf{.218} & \textbf{.100} [.089,.111] & .090 & \textbf{.002} \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Panel B: Training-Free Distributional Aggregators (Frozen \moba{}, $n{=}640$)}} \\
+\moba{} (MeanPool) & .212 & .102 [.090,.114] & .212 & .102 [.090,.114] & \textbf{.059} & \textbf{.538} \\
+\moba{} (Mean+Std) & .205 & .101 [.090,.114] & .205 & .101 [.090,.114] & .062 & .551 \\
+\moba{} (Sinkhorn OT) & .208 & .100 [.089,.111] & .208 & .100 [.089,.111] & --- & --- \\
+\textbf{\moba{} (GeM $p{=}3$)} & .239 & .103 [.092,.116] & \textbf{.239} & \textbf{.103} [.092,.116] & .064 & .539 \\
+\bottomrule
+\end{tabular}

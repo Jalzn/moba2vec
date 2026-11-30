@@ -1,11 +1,11 @@
 \begin{tabular}{@{}l c cc c cc c@{}}
 \toprule
-\textbf{Fairness / Diagnostic Arm (7.40 \texttt{val})} & B1M R@5 & B4a & B4a$_{10\%}$ & ECE$_{10\%}$ & B4b & B4b$_{10\%}$ & B4c$_{5\mathrm{s}}$ \\
+\textbf{Fairness / Diagnostic Arm (7.40 \texttt{val})} & B1M R@5$\uparrow$ & B4a NLL$\downarrow$ & B4a$_{10\%}$ NLL$\downarrow$ & ECE$_{10\%}$$\downarrow$ & B4b AP$\uparrow$ & B4b$_{10\%}$ AP$\uparrow$ & B4c$_{5\mathrm{s}}$$\uparrow$ \\
 \midrule
-\flatmae{} (25ep, bidir, 19.9M) & .597 & .496 & .603 & .103 & .413 & .315 & .731 \\
-\flatmae{}-Fair (35ep, causal, +CL, 20.3M) & .610 & .490 & .594 & .098 & .410 & .315 & .731 \\
-\textbf{\moba{} v3 (Linear, 12.95M)} & .706 & .472 & .504 & .067 & .461 & .406 & .750 \\
-\moba{} v3 + 2-Layer MLP (Frozen) & -- & -- & -- & -- & \textbf{.493} & \textbf{.410} & -- \\
-LightGBM 1\,Hz Regularized (+EarlyStop) & -- & .455 & .485 & .057 & -- & -- & -- \\
+\flatmae{} (25 ep, bidir, 19.90M) & .597 & .496 & .603 & .103 & .413 & .315 & .731 \\
+\flatmae{}-Fair (35 ep, causal, +CL, 20.31M) & .610 & .490 & .594 & .098 & .410 & .315 & .731 \\
+\textbf{\moba{} (Linear, 12.95M)} & \textbf{.706} & .472 & .504 & .067 & .461 & .406 & \textbf{.750} \\
+\moba{} + 2-Layer MLP (Frozen) & --- & --- & --- & --- & \textbf{.493} & \textbf{.410} & --- \\
+LightGBM 1\,Hz Regularized (+EarlyStop) & --- & \textbf{.455} & \textbf{.485} & \textbf{.057} & --- & --- & --- \\
 \bottomrule
 \end{tabular}

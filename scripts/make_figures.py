@@ -84,14 +84,14 @@ def make_fig1_cross_patch(results_root: Path, out_dir: Path) -> Path:
         )["economy_only"]
     )
 
-    fig, axes = plt.subplots(1, 3, figsize=(10.2, 2.95))
+    fig, axes = plt.subplots(1, 3, figsize=(10.2, 2.7))
 
     # (a) B4a 10%-label NLL & ECE on Patch 7.41
     ax = axes[0]
     models_a = [
-        "MOBA2Vec\nv3 (Frozen)",
+        "MOBA2Vec\n(Frozen)",
         "FlatSTMAE\n(Frozen)",
-        "LGBM\n1 Hz (Sup.)",
+        "LGBM 1 Hz\n(Default)",
         "LGBM\n1/60 Hz",
     ]
     recs_a = [moba, flat, lgb1, lgb60]
@@ -149,7 +149,7 @@ def make_fig1_cross_patch(results_root: Path, out_dir: Path) -> Path:
     ax = axes[1]
     ks = [0, 3, 5]
     series_b = [
-        ("MOBA2Vec v3 (Frozen)", moba, C_MOBA, "o", "-", 2.2),
+        ("MOBA2Vec (Frozen)", moba, C_MOBA, "o", "-", 2.2),
         ("FlatSTMAE (Frozen)", flat, C_FLAT, "s", "--", 1.7),
         ("LGBM 1 Hz (Sup.)", lgb1, C_LGBM1, "^", "-.", 1.7),
         ("LGBM 1/60 Hz (Sup.)", lgb60, C_LGBM60, "D", ":", 1.7),
@@ -189,9 +189,9 @@ def make_fig1_cross_patch(results_root: Path, out_dir: Path) -> Path:
     models_c = [
         "Econ.\nOnly",
         "Flat-\nSTMAE",
-        "LGBM\n60s",
-        "MOBA2Vec\nv3",
-        "LGBM\n1 Hz",
+        "PCA\n1/60 Hz",
+        "MOBA2Vec",
+        "PCA\n1 Hz",
     ]
     recs_c = [econ, flat, lgb60, moba, lgb1]
     full_r5 = [_f(_m(_m(r["b1_retrieval"])["full_stream"])["recall_at_5"]) for r in recs_c]
@@ -271,7 +271,7 @@ def make_fig2_label_efficiency(results_root: Path, out_dir: Path) -> Path:
         _f(_m(_m(_m(flat_s2["b5a_label_efficiency"])["b4a_winprob"])[k])["log_loss"]) for k in fkeys
     ]
     ax.plot(
-        fracs, m_nll, marker="o", linewidth=2.2, color=C_MOBA, label="MOBA2Vec v3 (Frozen + Linear)"
+        fracs, m_nll, marker="o", linewidth=2.2, color=C_MOBA, label="MOBA2Vec (Frozen + Linear)"
     )
     ax.plot(
         fracs,
@@ -313,7 +313,7 @@ def make_fig2_label_efficiency(results_root: Path, out_dir: Path) -> Path:
         for k in fkeys
     ]
     ax.plot(
-        fracs, m_ap, marker="o", linewidth=2.2, color=C_MOBA, label="MOBA2Vec v3 (Frozen + Linear)"
+        fracs, m_ap, marker="o", linewidth=2.2, color=C_MOBA, label="MOBA2Vec (Frozen + Linear)"
     )
     ax.plot(
         fracs,
@@ -374,7 +374,7 @@ def make_fig3_lobby_slot_audit(results_root: Path, out_dir: Path) -> Path:
     flat = _m(audit["flat_stmae"])
 
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.75))
-    labels = ["FlatSTMAE\n(Fixed pid Order)", "MOBA2Vec v3\n(Exact S5 × S5)"]
+    labels = ["FlatSTMAE\n(Fixed pid Order)", "MOBA2Vec\n(Exact S5 × S5)"]
     x = np.arange(len(labels))
     w = 0.34
 
@@ -463,7 +463,7 @@ def make_fig3_lobby_slot_audit(results_root: Path, out_dir: Path) -> Path:
                 fontweight="bold",
             )
 
-        drop_txt = "-33.5 pp!" if metric_key == "recall_at_5" else "-64%!"
+        drop_txt = "-33.5 pp" if metric_key == "recall_at_5" else "-64%"
         ax.annotate(
             drop_txt,
             xy=(0 + w / 2, perm_vals[0] + 0.045),
@@ -503,7 +503,7 @@ def make_fig4_ablations(results_root: Path, out_dir: Path) -> Path:
     """Figure 4: Complete 7-arm scientific ablation matrix on Patch 7.40 val."""
     seeds = [_load(results_root, f"stage15c/moba2vec_v3_seed{s}/summary.json") for s in (0, 1, 2)]
     abl_specs = [
-        ("Full MOBA2Vec v3 (3-seed)", None, C_MOBA),
+        ("Full MOBA2Vec (3-seed)", None, C_MOBA),
         (
             "No Net-Worth Channels",
             "stage2_ablations/ablation_no_networth_seed0/summary.json",
@@ -543,7 +543,7 @@ def make_fig4_ablations(results_root: Path, out_dir: Path) -> Path:
             return _f(_m(_m(rec["b4b_vaep"])["frac_100"])["macro_objective_auprc"])
         return _f(_m(_m(rec["b4c_teamfight"])["k_5s"])["auroc"])
 
-    fig, axes = plt.subplots(1, 3, figsize=(10.2, 3.2), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(10.2, 2.55), sharey=True)
     y = np.arange(len(names))
 
     for ax, kind, title, xlim in [
@@ -619,12 +619,12 @@ def make_fig5_ssl_diagnostics(results_root: Path, out_dir: Path) -> Path:
         _load(results_root, "stage15c/moba2vec_v3_seed0/history.json")["epochs"],
     )
 
-    fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.7))
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.45))
 
     for lbl, hist, col, ls in [
-        ("v1 MVP (λ_vc=0.10, no L_recon)", h_v1, C_V1, "--"),
-        ("v2 Diagnostic (λ_vc=1.00 — noise)", h_v2, C_V2, ":"),
-        ("v3 Final (λ_vc=0.05 + L_recon + MacroDrop)", h_v3, C_MOBA, "-"),
+        ("Base (λ_vc=0.10, no L_recon)", h_v1, C_V1, "--"),
+        ("High-VICReg (λ_vc=1.00, noise)", h_v2, C_V2, ":"),
+        ("MOBA2Vec (λ_vc=0.05 + L_recon + MacroDrop)", h_v3, C_MOBA, "-"),
     ]:
         ep = [_f(r["epoch"]) for r in hist]
         jepa = [_f(r["train_jepa"]) for r in hist]
@@ -637,18 +637,18 @@ def make_fig5_ssl_diagnostics(results_root: Path, out_dir: Path) -> Path:
     axes[0].set_ylabel("ST-JEPA Latent Loss (log scale)")
     axes[0].set_title("(a) ST-JEPA Predictive Convergence")
     axes[0].annotate(
-        "v2 JEPA degrades 3.6×\n(VICReg noise)",
-        xy=(32, 0.065),
-        xytext=(15, 0.20),
+        "High-VICReg JEPA\ndegrades 3.6×",
+        xy=(32, 0.068),
+        xytext=(13, 0.085),
         arrowprops={"arrowstyle": "->", "color": C_V2, "lw": 1.0},
-        fontsize=6.9,
+        fontsize=6.7,
         fontweight="bold",
         color=C_V2,
     )
-    axes[0].legend(loc="upper right", frameon=True, framealpha=0.9, fontsize=6.5)
+    axes[0].legend(loc="upper right", frameon=True, framealpha=0.9, fontsize=6.4)
 
     axes[1].axhline(
-        40.0, color=C_ECON, linestyle="--", linewidth=1.0, label="Stage 1.5 Collapse Gate (40)"
+        40.0, color=C_ECON, linestyle="--", linewidth=1.0, label="Collapse Threshold (RankMe = 40)"
     )
     axes[1].set_xlabel("Epoch")
     axes[1].set_ylabel("Validation RankMe (of 384 dims)")
@@ -772,7 +772,7 @@ def make_fig6_qualitative_case(results_root: Path, out_dir: Path) -> Path | None
     neighbors = cast(list[Mapping[str, object]], data["retrieved_event_tag_masked"])
 
     fig, axes = plt.subplots(
-        1, 4, figsize=(11.2, 2.75), gridspec_kw={"width_ratios": [1.0, 1.35, 1.0, 1.0]}
+        1, 4, figsize=(11.2, 2.55), gridspec_kw={"width_ratios": [1.0, 1.35, 1.0, 1.0]}
     )
 
     # (a) Query teamfight minimap
@@ -795,7 +795,7 @@ def make_fig6_qualitative_case(results_root: Path, out_dir: Path) -> Path | None
     # Show probability of the actual fight winner so upward = more accurate
     if _f(q.get("radiant_won_fight")) < 0.5:
         pm, pl, pe = 1.0 - pm, 1.0 - pl, 1.0 - pe
-    ax.plot(ts, pm, color=C_MOBA, linewidth=2.1, label="MOBA2Vec v3 (Frozen)")
+    ax.plot(ts, pm, color=C_MOBA, linewidth=2.1, label="MOBA2Vec (Frozen)")
     ax.plot(ts, pl, color=C_LGBM1, linewidth=1.6, linestyle="--", label="LightGBM 1 Hz (Sup.)")
     ax.plot(ts, pe, color=C_ECON, linewidth=1.3, linestyle=":", label="Economy-Only")
     ax.axhline(0.5, color="black", linewidth=0.6, alpha=0.35)
