@@ -952,6 +952,9 @@ def _compute_b4b_metrics_with_ci(
     }
 
 
+compute_b4b_metrics_with_ci = _compute_b4b_metrics_with_ci
+
+
 def evaluate_b4b_multiscale_linear(
     x_train: NDArray[np.floating],
     y_obj_train: NDArray[np.int64],
@@ -970,6 +973,7 @@ def evaluate_b4b_multiscale_linear(
     alpha_grid: Sequence[float] = RIDGE_ALPHA_GRID_EXPANDED,
     seed: int = 0,
     bootstrap_resamples: int = 2000,
+    out_preds: dict[str, NDArray[np.float64]] | None = None,
 ) -> dict[str, object]:
     """L2 LogisticRegression + Ridge with expanded grids, tuned strictly on train_tune."""
     mask = series_subsample_mask(train_series, label_fraction, seed)
@@ -1033,6 +1037,9 @@ def evaluate_b4b_multiscale_linear(
 
     assert best_reg is not None
     ev_nw_pred = np.asarray(best_reg.predict(x_ev_s), dtype=np.float64)
+    if out_preds is not None:
+        out_preds["eval_obj_probs"] = ev_probs
+        out_preds["eval_nw_pred"] = ev_nw_pred
     metrics = _compute_b4b_metrics_with_ci(
         y_obj_eval,
         ev_probs,
@@ -1113,6 +1120,7 @@ def train_eval_b4b_resmlp_probe(
     nw_loss_weight: float = 0.25,
     seed: int = 0,
     bootstrap_resamples: int = 2000,
+    out_preds: dict[str, NDArray[np.float64]] | None = None,
 ) -> dict[str, object]:
     """Train 2-layer SwiGLU ResMLP over frozen causal features with strict train_tune selection."""
     mask = series_subsample_mask(train_series, label_fraction, seed)
@@ -1233,6 +1241,9 @@ def train_eval_b4b_resmlp_probe(
 
     ev_probs = np.concatenate(ev_prob_chunks, axis=0)
     ev_nw_pred = np.concatenate(ev_nw_chunks, axis=0)
+    if out_preds is not None:
+        out_preds["eval_obj_probs"] = ev_probs
+        out_preds["eval_nw_pred"] = ev_nw_pred
     metrics = _compute_b4b_metrics_with_ci(
         y_obj_eval,
         ev_probs,
@@ -1388,6 +1399,7 @@ def train_eval_b4b_attentive_probe(
     nw_loss_weight: float = 0.25,
     seed: int = 0,
     bootstrap_resamples: int = 2000,
+    out_preds: dict[str, NDArray[np.float64]] | None = None,
 ) -> dict[str, object]:
     """Train & evaluate strictly causal AttentiveVAEPProbe with mini-batch fp16->fp32 casting."""
     mask = series_subsample_mask(train_series, label_fraction, seed)
@@ -1614,6 +1626,9 @@ def train_eval_b4b_attentive_probe(
 
     ev_probs = np.concatenate(ev_prob_chunks, axis=0)
     ev_nw_pred = np.concatenate(ev_nw_chunks, axis=0)
+    if out_preds is not None:
+        out_preds["eval_obj_probs"] = ev_probs
+        out_preds["eval_nw_pred"] = ev_nw_pred
     metrics = _compute_b4b_metrics_with_ci(
         y_obj_eval,
         ev_probs,

@@ -1,0 +1,140 @@
+{
+  "accepted": 5694,
+  "audit_mode": "causal_v2",
+  "global_dim": 32,
+  "hero_dim": 80,
+  "map_dim": 16,
+  "max_death_error_s_overall": 1.0335,
+  "max_map_tokens": 80,
+  "missing_raw_files": 0,
+  "num_accepted": 5694,
+  "num_input": 5723,
+  "num_quarantined": 29,
+  "p99_death_error_s_overall": 1.0,
+  "paused_matches_accepted": 3227,
+  "profile": "full_740_v2",
+  "quarantine_reason_counts": {
+    "clock_error": 29
+  },
+  "quarantined": 29,
+  "schema_version": 2,
+  "shards": [
+    {
+      "num_frames": 606169,
+      "num_matches": 256,
+      "shard_id": 0
+    },
+    {
+      "num_frames": 582959,
+      "num_matches": 256,
+      "shard_id": 1
+    },
+    {
+      "num_frames": 555223,
+      "num_matches": 256,
+      "shard_id": 2
+    },
+    {
+      "num_frames": 572938,
+      "num_matches": 256,
+      "shard_id": 3
+    },
+    {
+      "num_frames": 585162,
+      "num_matches": 256,
+      "shard_id": 4
+    },
+    {
+      "num_frames": 632583,
+      "num_matches": 256,
+      "shard_id": 5
+    },
+    {
+      "num_frames": 589349,
+      "num_matches": 256,
+      "shard_id": 6
+    },
+    {
+      "num_frames": 687982,
+      "num_matches": 256,
+      "shard_id": 7
+    },
+    {
+      "num_frames": 607034,
+      "num_matches": 256,
+      "shard_id": 8
+    },
+    {
+      "num_frames": 596820,
+      "num_matches": 256,
+      "shard_id": 9
+    },
+    {
+      "num_frames": 612969,
+      "num_matches": 256,
+      "shard_id": 10
+    },
+    {
+      "num_frames": 573199,
+      "num_matches": 256,
+      "shard_id": 11
+    },
+    {
+      "num_frames": 604060,
+      "num_matches": 256,
+      "shard_id": 12
+    },
+    {
+      "num_frames": 634648,
+      "num_matches": 256,
+      "shard_id": 13
+    },
+    {
+      "num_frames": 629313,
+      "num_matches": 256,
+      "shard_id": 14
+    },
+    {
+      "num_frames": 610599,
+      "num_matches": 256,
+      "shard_id": 15
+    },
+    {
+      "num_frames": 603715,
+      "num_matches": 256,
+      "shard_id": 16
+    },
+    {
+      "num_frames": 573646,
+      "num_matches": 256,
+      "shard_id": 17
+    },
+    {
+      "num_frames": 600739,
+      "num_matches": 256,
+      "shard_id": 18
+    },
+    {
+      "num_frames": 607943,
+      "num_matches": 256,
+      "shard_id": 19
+    },
+    {
+      "num_frames": 706883,
+      "num_matches": 256,
+      "shard_id": 20
+    },
+    {
+      "num_frames": 774771,
+      "num_matches": 256,
+      "shard_id": 21
+    },
+    {
+      "num_frames": 202347,
+      "num_matches": 62,
+      "shard_id": 22
+    }
+  ],
+  "total_frames": 13751051,
+  "wraith_delay_excluded_total": 830
+}

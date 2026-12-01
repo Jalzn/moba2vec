@@ -9,9 +9,12 @@ import numpy as np
 from numpy.typing import NDArray
 
 from moba2vec.schema import (
+    COORD_SCALE,
+    COORD_SCALE_V2,
     DEFAULT_STRIDE_S,
     DEFAULT_WINDOW_S,
     GLOBAL_INDEX,
+    HERO_DIM_V2,
     HERO_INDEX,
     MAP_INDEX,
     PREHORN_SECONDS,
@@ -109,6 +112,10 @@ def _classify_window_archetype(
 ) -> ArchetypeName:
     """Deterministically classify a 30s window into one of 6 archetypes or neutral."""
     # Hero-level signals inside the window
+    # Rescale Schema v2 coordinates (COORD_SCALE_V2=9600) back to Schema v1 physical units
+    # (COORD_SCALE=8192) so all B1 spatial thresholds (0.35, 0.30, 0.85) stay physically identical.
+    coord_ratio = (COORD_SCALE_V2 / COORD_SCALE) if int(hero_w.shape[-1]) == HERO_DIM_V2 else 1.0
+
     dmg_dealt = hero_w[:, :, HERO_INDEX["cl_dmg_dealt_heroes"]]
     dmg_taken = hero_w[:, :, HERO_INDEX["cl_dmg_taken_heroes"]]
     bldg_dmg = hero_w[:, :, HERO_INDEX["cl_dmg_dealt_buildings"]]
@@ -117,9 +124,9 @@ def _classify_window_archetype(
     assists = hero_w[:, :, HERO_INDEX["cl_assists_1s"]]
     smoke_buff = hero_w[:, :, HERO_INDEX["buff_smoke"]]
     tp_jump = hero_w[:, :, HERO_INDEX["is_teleport_jump"]]
-    dist_enemy_base = hero_w[:, :, HERO_INDEX["dist_enemy_base"]]
-    pos_x = hero_w[:, :, HERO_INDEX["pos_x"]]
-    pos_y = hero_w[:, :, HERO_INDEX["pos_y"]]
+    dist_enemy_base = hero_w[:, :, HERO_INDEX["dist_enemy_base"]] * coord_ratio
+    pos_x = hero_w[:, :, HERO_INDEX["pos_x"]] * coord_ratio
+    pos_y = hero_w[:, :, HERO_INDEX["pos_y"]] * coord_ratio
 
     total_deaths = float(np.sum(deaths))
     hero_combat = (dmg_dealt + dmg_taken) > 0.0
@@ -134,8 +141,8 @@ def _classify_window_archetype(
         # Locate Roshan token if present; otherwise fall back to river corners (+/-0.70, -/+0.70)
         is_rosh_tok = (map_w[:, :, MAP_INDEX["is_roshan"]] > 0.5) & (mask_w > 0)
         if np.any(is_rosh_tok):
-            rx = float(np.median(map_w[:, :, MAP_INDEX["pos_x"]][is_rosh_tok]))
-            ry = float(np.median(map_w[:, :, MAP_INDEX["pos_y"]][is_rosh_tok]))
+            rx = float(np.median(map_w[:, :, MAP_INDEX["pos_x"]][is_rosh_tok])) * coord_ratio
+            ry = float(np.median(map_w[:, :, MAP_INDEX["pos_y"]][is_rosh_tok])) * coord_ratio
             dists = np.hypot(pos_x - rx, pos_y - ry)
         else:
             d1 = np.hypot(pos_x + 0.65, pos_y - 0.65)

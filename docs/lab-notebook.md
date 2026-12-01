@@ -274,3 +274,26 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
   - `vlad_k32` hit best B3a R@5 (`0.2601`) and tied best B3b R@5 (`0.2384`) while halving end-econ CKA (`0.475 -> 0.217`).
   - `conf_projected_combined_k64` crushed economy CKA by ~9x (`CKA_e17 0.515 -> 0.058`, `CKA_e2d 0.475 -> 0.055`) while keeping B3b R@5 `0.2214` / mAP `0.0952` above all confounders.
 - **Decision:** Wave 1 proved massive untapped signal in frozen `v3` and validated our exact root-cause diagnoses. Proceed to **Stage 2 (ETL v2 bug fixes + domain features + PAVA recovery + `dev_train_excluded` materialization)** before training `MOBA2Vec v4`.
+
+---
+
+## 2026-12-01 — Stage 2 Complete: Schema v2, PAVA Recovery & `full_740_v2` Materialized on H100
+
+- **Stage / Target:** Stage 2 ETL v2 & Data Scaling (`results/stage2_etl_v2/full_740_v2_etl_audit/summary.json`, commit `7af3428`, 100% Patch `7.40`, `0%` overlap with `B_val`/`B_test`)
+- **Audit Summary (`~/moba2vec-storage/shards/full_740_v2/`, `66 GB` on disk, `13,751,051` 1 Hz frames, ~12 min on 20 CPU workers, `~19 GiB` peak RAM via streaming `ShardedDatasetWriter`):**
+  - **11× Quarantine Reduction:** Accepted **`5,694 / 5,723` (`99.49%`)**, quarantined only `29` (`0.51%`, down from `5.61%` in ETL v1); `3,227` paused matches accepted, `p99_death_err = 1.0 s`, `max_death_err = 1.0335 s` (`causal_v2` `[-0.15s, +1.10s]`), `wraith_delay_excluded_total = 830`.
+  - **Core Pro Coverage Jump:** `B_train` Core Pro `1,668 -> 1,759 / 1,768` (`99.49%`), `B_val` Core Pro `416 -> 433 / 434` (`99.77%`), plus `3,200+` `dev_train_excluded` & `190` qualifiers = **`~5,155` Patch 7.40 SSL training matches (`3.1×` scale)** while filtering the single cross-league Valve `series_id` collision (`8687622432`, `series_1063861`).
+  - **Domain & Symmetry Fixes Materialized:** `MAX_MAP_TOKENS_V2=80` symmetric packing (zero Dire building/rune eviction), `600 s` day/night, Aegis early-pop/steal, exact Buyback cooldown (`LastBuybackTime + 480s`) & gold affordability, per-frame `asinh(sum/150)`, `COORD_SCALE_V2=9600`, illusion filtering, duration-capped modifiers + `mod_teleporting`, persistent item flags, intra-team NW/XP ranks, Roshan respawn timer, off-map enemy count, and `farm_or_ping_centroid`.
+- **Next:** Stage 3 — `MOBA2Vec v4` architecture & SSL overhaul (end-to-end exact $\mathbb{Z}_2$ + $S_5 \times S_5$, directional Entity-PMA, norm-preserving `f_diff`, causal multi-horizon JEPA `10s/30s/60s`, DINO/SwAV prototypes + KoLeo, `pro-only` vs `full_740_v2` scaling ablation, `Supervised E2E` + `LightGBM-Reg v2` controls, and `D7` Holm-Bonferroni tests).
+
+---
+
+## 2026-12-01 — Stage 3 Pre-Run Hypothesis (`full_740_v2`, `val`): `MOBA2Vec v4` End-to-End $(S_5 \times S_5) \rtimes \mathbb{Z}_2$ Equivariance, Cross-Window Causal JEPA + DINO/KoLeo & Scaling Ablation
+
+- **Stage / Target:** Stage 3 (`scripts/run_v4_experiment.py` -> `results/stage3_v4/{v4_pro,v4_full740,lgbm_reg_v2,supervised_e2e_v4,compare_d7}/`; serves Paper Tables 1–4, Scaling Ablation & D7 Holm-Bonferroni significance table).
+- **Governance:** Strictly `split_b_cross_patch`, `full_740_v2`, `eval_split='val'` (100% Patch `7.40`). Patch `7.41` (`B_test`) and `A_test` remain completely locked. All downstream probes, scalers, whitening transforms, codebooks, and confounder projectors fit strictly on Core Pro `B_train` / chronological `train_tune`; `dev_train_excluded` filters any match sharing `series_group_id` with `B_val`/`B_test`.
+- **Pre-Run Hypotheses & Quantitative Expectations (vs. Wave 1 frozen `v3` & `LightGBM-Reg v2` on Patch `7.40` `val`):**
+  1. **B1 Dual-Mode Retrieval (Single-Pass Native `z_sym`):** End-to-end exact $\mathbb{Z}_2$-equivariant `z_sym` + DINO tactical prototypes + KoLeo uniformity (`val_uniformity < -2.0` vs v3 `-0.34`) + bidirectional `Hero <-> Map` attention with Category-Aware Entity-PMA will eliminate cone collapse and lift **B1 Event-Tag-Masked mAP** from Wave 1 `v3` `0.1585` to **`>= 0.175–0.195`** and **R@5** to **`>= 0.78–0.81`** in a single forward pass (zero `T_swap` inference overhead), decisively outperforming `PCA 1 Hz v2`.
+  2. **B4a / B4b / B4c Causal Online Forecasting:** Cross-Window Multi-Horizon Causal JEPA (`Δ ∈ {10, 30, 60}s`), Self-Supervised Future Global Delta, magnitude-preserving `f_diff` + direct signed global residuals, and Schema v2 domain features (unspent gold/buyback affordability, persistent items, Roshan respawn timer, `mod_teleporting`, symmetric 80-token packing) will close the remaining B4b linear/attentive VAEP gap to regularized **`LightGBM-Reg v2`** (`macro AUPRC >= 0.52–0.54`, `delta_nw R2 >= 0.13`), beat `Supervised E2E v4` at both `10%` and `100%` labels (especially B4a calibration & low-label efficiency), and push B4c `k=5s` AUROC **`>= 0.76`**.
+  3. **B3 Team Style Fingerprinting (`r_own`) & Data Scaling (`v4_pro` `1,759` vs `v4_full740` `~5,155` matches):** Pure own-team `r_own(t)` + `Phase-GeM`/`VLAD` will lift exact $S_5 \times S_5$-invariant `B3b mAP` above Wave 1 `0.1062` while keeping low confounder CKA, and `3.1×` Patch `7.40` SSL pretraining (`v4_full740`) will deliver Holm-Bonferroni-significant (`D7`, $\alpha=0.05$) gains over `v4_pro` on B1 Masked and low-label B4.
+- **Status:** Pending CPU CI (`scripts/check.sh`) verification before H100 execution.
