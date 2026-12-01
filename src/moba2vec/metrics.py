@@ -165,16 +165,46 @@ def compute_linear_cka(
     x: NDArray[np.floating],
     y: NDArray[np.floating],
 ) -> float:
-    """Centered Kernel Alignment (Linear CKA) between two representation matrices (N, D)."""
+    """Centered Kernel Alignment (Linear CKA) between two representation matrices (N, D).
+
+    Uses the exact cyclic-trace identity ||X^T X||_F^2 == ||X X^T||_F^2 whenever N < D so
+    high-dimensional representations (e.g. VLAD with D >> N) run in O(N^2 D) time and O(N^2) RAM.
+    """
     xf = np.asarray(x, dtype=np.float64)
     yf = np.asarray(y, dtype=np.float64)
     if xf.shape[0] != yf.shape[0] or xf.shape[0] < 2:
         raise ValueError("Linear CKA requires matched sample counts >= 2")
+    n, dx = xf.shape
+    dy = yf.shape[1]
     xc = xf - xf.mean(axis=0, keepdims=True)
     yc = yf - yf.mean(axis=0, keepdims=True)
-    hsic_xy = float(np.sum((xc.T @ yc) ** 2))
-    hsic_xx = float(np.sum((xc.T @ xc) ** 2))
-    hsic_yy = float(np.sum((yc.T @ yc) ** 2))
+
+    kx: NDArray[np.float64] | None = None
+    ky: NDArray[np.float64] | None = None
+    if n < dx:
+        kx = xc @ xc.T
+        hsic_xx = float(np.sum(kx * kx))
+    else:
+        gx = xc.T @ xc
+        hsic_xx = float(np.sum(gx * gx))
+
+    if n < dy:
+        ky = yc @ yc.T
+        hsic_yy = float(np.sum(ky * ky))
+    else:
+        gy = yc.T @ yc
+        hsic_yy = float(np.sum(gy * gy))
+
+    if kx is not None and ky is not None:
+        hsic_xy = float(np.sum(kx * ky))
+    elif (kx is not None or ky is not None) and (dx * dy > n * n):
+        kx_eff = kx if kx is not None else (xc @ xc.T)
+        ky_eff = ky if ky is not None else (yc @ yc.T)
+        hsic_xy = float(np.sum(kx_eff * ky_eff))
+    else:
+        gxy = xc.T @ yc
+        hsic_xy = float(np.sum(gxy * gxy))
+
     denom = math.sqrt(max(hsic_xx * hsic_yy, 1e-24))
     return hsic_xy / denom if denom > 0.0 else 0.0
 
