@@ -12,12 +12,16 @@ from numpy.typing import NDArray
 # ---------------------------------------------------------------------------
 # Spatial & temporal constants (Decisions D2, D4, D5)
 # ---------------------------------------------------------------------------
+SCHEMA_VERSION_V1: int = 1
+SCHEMA_VERSION_V2: int = 2
+
 NUM_HEROES: int = 10
 RADIANT_SLOTS: tuple[int, ...] = (0, 1, 2, 3, 4)
 DIRE_SLOTS: tuple[int, ...] = (5, 6, 7, 8, 9)
 
 COORD_CENTER: float = 16384.0
 COORD_SCALE: float = 8192.0
+COORD_SCALE_V2: float = 9600.0
 PREHORN_SECONDS: int = 60
 DEFAULT_WINDOW_S: int = 30
 DEFAULT_STRIDE_S: int = 15
@@ -27,6 +31,12 @@ HERO_DIM: int = 64
 MAP_TOKEN_DIM: int = 12
 EDGE_CL_DIM: int = 4
 GLOBAL_DIM: int = 24
+
+MAX_MAP_TOKENS_V2: int = 80
+HERO_DIM_V2: int = 80
+MAP_DIM_V2: int = 16
+MAP_TOKEN_DIM_V2: int = MAP_DIM_V2
+GLOBAL_DIM_V2: int = 32
 
 # ---------------------------------------------------------------------------
 # Hero node channels: (10, 64)
@@ -288,18 +298,163 @@ GLOBAL_MACRO_SHORTCUT_INDICES: tuple[int, ...] = tuple(
 )
 
 
-def normalize_entity_coords(x: float, y: float) -> tuple[float, float]:
+# ---------------------------------------------------------------------------
+# Schema v2 channel extensions (80 hero, 16 map, 32 global, 80 map tokens)
+# All v1 indices [0..63], [0..11], [0..23] remain identical for backward compat.
+# ---------------------------------------------------------------------------
+HERO_CHANNELS_V2_EXTRA: tuple[str, ...] = (
+    "unspent_gold_asinh",  # 64  asinh((ReliableGold + UnreliableGold) / 1000)
+    "buyback_affordable",  # 65  1.0 iff bb_rem <= 0 and unspent >= 200 + NW/13
+    "nw_team_rank",  # 66  [0..1] normalized NW rank within team (0=Pos5, 1=Pos1)
+    "xp_team_rank",  # 67  [0..1] normalized XP rank within team
+    "st_healing_asinh",  # 68  asinh(Healing / 1000)
+    "st_stuns_asinh",  # 69  asinh(Stuns / 10)
+    "st_teamfight_part",  # 70  clip(TeamFightParticipation, 0, 1)
+    "mod_teleporting",  # 71  modifier_teleporting active overlap
+    "mod_banish_or_save",  # 72  Cyclone/Eul/Astral/Disruption/Phase/Song/Duel/Lasso/Curse
+    "item_seen_blink",  # 73  persistent flag once Blink variant observed
+    "item_seen_bkb",  # 74  persistent flag once BKB or BKB immune observed
+    "item_seen_save_mobility",  # 75  Force/Pike/Glimmer/Eul/Wind Waker/Lotus
+    "item_seen_team_aura",  # 76  Pipe/Crimson/Mek/Greaves/Solar/Vladmir/Assault
+    "item_seen_control_core",  # 77  Hex/Abyssal/Orchid/Bloodthorn/Atos/Gleipnir/Nullifier/Refresher
+    "item_bkb_blink_recent_30s",  # 78  exp(-dt / 30) after BKB/Blink/Refresher activation
+    "cl_roshan_dmg_1s",  # 79  asinh(roshan_dmg_sum / 150) [B1 Event-Tag-Masked v2]
+)
+HERO_CHANNELS_V2: tuple[str, ...] = HERO_CHANNELS + HERO_CHANNELS_V2_EXTRA
+assert len(HERO_CHANNELS_V2) == HERO_DIM_V2
+HERO_INDEX_V2: dict[str, int] = {name: i for i, name in enumerate(HERO_CHANNELS_V2)}
+
+MAP_CHANNELS_V2_EXTRA: tuple[str, ...] = (
+    "building_tier_norm",  # 12  T1=0.25, T2=0.5, T3=0.75, T4/Ancient=1.0
+    "rune_kind_norm",  # 13  clip(kind / 8.0, 0, 1) for runes
+    "is_rune_token",  # 14  1.0 for rune tokens
+    "is_farm_or_ping_token",  # 15  1.0 for farm_or_ping_centroid tokens
+)
+MAP_CHANNELS_V2: tuple[str, ...] = MAP_CHANNELS + MAP_CHANNELS_V2_EXTRA
+assert len(MAP_CHANNELS_V2) == MAP_DIM_V2
+MAP_INDEX_V2: dict[str, int] = {name: i for i, name in enumerate(MAP_CHANNELS_V2)}
+
+GLOBAL_CHANNELS_V2_EXTRA: tuple[str, ...] = (
+    "rad_towers_alive_norm",  # 24  swaps with 25 [B1 Event-Tag-Masked v2]
+    "dir_towers_alive_norm",  # 25  swaps with 24 [B1 Event-Tag-Masked v2]
+    "rad_rax_alive_norm",  # 26  swaps with 27 [B1 Event-Tag-Masked v2]
+    "dir_rax_alive_norm",  # 27  swaps with 26 [B1 Event-Tag-Masked v2]
+    "roshan_respawn_window",  # 28  1.0 if 480 <= dt_rosh <= 660 [B1 Event-Tag-Masked v2]
+    "time_since_roshan_death_norm",  # 29  clip(dt_rosh / 660, 0, 1) [B1 Event-Tag-Masked v2]
+    "rad_enemies_offmap_15s_frac",  # 30  swaps with 31
+    "dir_enemies_offmap_15s_frac",  # 31  swaps with 30
+)
+GLOBAL_CHANNELS_V2: tuple[str, ...] = GLOBAL_CHANNELS + GLOBAL_CHANNELS_V2_EXTRA
+assert len(GLOBAL_CHANNELS_V2) == GLOBAL_DIM_V2
+GLOBAL_INDEX_V2: dict[str, int] = {name: i for i, name in enumerate(GLOBAL_CHANNELS_V2)}
+
+# Schema v2 T_180 / T_swap symmetry tables
+HERO_SIGN_FLIP_INDICES_V2: tuple[int, ...] = HERO_SIGN_FLIP_INDICES
+MAP_SIGN_FLIP_INDICES_V2: tuple[int, ...] = MAP_SIGN_FLIP_INDICES
+GLOBAL_SIGN_FLIP_INDICES_V2: tuple[int, ...] = GLOBAL_SIGN_FLIP_INDICES
+GLOBAL_SWAP_PAIRS_V2: tuple[tuple[int, int], ...] = GLOBAL_SWAP_PAIRS + (
+    (GLOBAL_INDEX_V2["rad_towers_alive_norm"], GLOBAL_INDEX_V2["dir_towers_alive_norm"]),
+    (GLOBAL_INDEX_V2["rad_rax_alive_norm"], GLOBAL_INDEX_V2["dir_rax_alive_norm"]),
+    (
+        GLOBAL_INDEX_V2["rad_enemies_offmap_15s_frac"],
+        GLOBAL_INDEX_V2["dir_enemies_offmap_15s_frac"],
+    ),
+)
+
+# Schema v2 Benchmark 1 Event-Tag-Masked indices (anti-circularity)
+HERO_EVENT_TAG_MASK_INDICES_V2: tuple[int, ...] = B1_MASKED_HERO_INDICES + (
+    HERO_INDEX_V2["cl_roshan_dmg_1s"],
+)
+GLOBAL_EVENT_TAG_MASK_INDICES_V2: tuple[int, ...] = B1_MASKED_GLOBAL_INDICES + (
+    GLOBAL_INDEX_V2["rad_towers_alive_norm"],
+    GLOBAL_INDEX_V2["dir_towers_alive_norm"],
+    GLOBAL_INDEX_V2["rad_rax_alive_norm"],
+    GLOBAL_INDEX_V2["dir_rax_alive_norm"],
+    GLOBAL_INDEX_V2["roshan_respawn_window"],
+    GLOBAL_INDEX_V2["time_since_roshan_death_norm"],
+)
+MAP_EVENT_TAG_MASK_INDICES_V2: tuple[int, ...] = (MAP_INDEX_V2["hp_or_density"],)
+
+B1_MASKED_HERO_INDICES_V2: tuple[int, ...] = HERO_EVENT_TAG_MASK_INDICES_V2
+B1_MASKED_GLOBAL_INDICES_V2: tuple[int, ...] = GLOBAL_EVENT_TAG_MASK_INDICES_V2
+
+# Schema v2 modality & confounder ablation channel groups
+HERO_ST_ONLY_INDICES_V2: tuple[int, ...] = HERO_ST_ONLY_INDICES + tuple(range(64, 71))
+HERO_CL_ONLY_INDICES_V2: tuple[int, ...] = HERO_CL_ONLY_INDICES + tuple(range(71, 80))
+HERO_NETWORTH_INDICES_V2: tuple[int, ...] = HERO_NETWORTH_INDICES + (
+    HERO_INDEX_V2["unspent_gold_asinh"],
+    HERO_INDEX_V2["buyback_affordable"],
+    HERO_INDEX_V2["nw_team_rank"],
+)
+GLOBAL_NETWORTH_INDICES_V2: tuple[int, ...] = GLOBAL_NETWORTH_INDICES
+HERO_MACRO_SHORTCUT_INDICES_V2: tuple[int, ...] = HERO_MACRO_SHORTCUT_INDICES + (
+    HERO_INDEX_V2["unspent_gold_asinh"],
+    HERO_INDEX_V2["st_healing_asinh"],
+    HERO_INDEX_V2["st_stuns_asinh"],
+)
+GLOBAL_MACRO_SHORTCUT_INDICES_V2: tuple[int, ...] = GLOBAL_MACRO_SHORTCUT_INDICES + (
+    GLOBAL_INDEX_V2["rad_towers_alive_norm"],
+    GLOBAL_INDEX_V2["dir_towers_alive_norm"],
+    GLOBAL_INDEX_V2["rad_rax_alive_norm"],
+    GLOBAL_INDEX_V2["dir_rax_alive_norm"],
+)
+
+
+def get_schema_dims(schema_version: int) -> tuple[int, int, int, int]:
+    """Return (hero_dim, map_dim, global_dim, max_map_tokens) for a schema version."""
+    if schema_version == SCHEMA_VERSION_V1:
+        return (HERO_DIM, MAP_TOKEN_DIM, GLOBAL_DIM, MAX_MAP_TOKENS)
+    if schema_version == SCHEMA_VERSION_V2:
+        return (HERO_DIM_V2, MAP_DIM_V2, GLOBAL_DIM_V2, MAX_MAP_TOKENS_V2)
+    raise ValueError(f"Unsupported schema_version: {schema_version} (expected 1 or 2)")
+
+
+def infer_schema_version(hero_dim: int, map_dim: int, global_dim: int) -> int:
+    """Validate and infer schema version (1 or 2) from trailing tensor dimensions."""
+    if (hero_dim, map_dim, global_dim) == (HERO_DIM, MAP_TOKEN_DIM, GLOBAL_DIM):
+        return SCHEMA_VERSION_V1
+    if (hero_dim, map_dim, global_dim) == (HERO_DIM_V2, MAP_DIM_V2, GLOBAL_DIM_V2):
+        return SCHEMA_VERSION_V2
+    raise ValueError(
+        "Unsupported tensor dimensions for schema v1/v2: "
+        f"hero_dim={hero_dim}, map_dim={map_dim}, global_dim={global_dim}. "
+        f"Expected ({HERO_DIM}, {MAP_TOKEN_DIM}, {GLOBAL_DIM}) or "
+        f"({HERO_DIM_V2}, {MAP_DIM_V2}, {GLOBAL_DIM_V2})."
+    )
+
+
+def normalize_entity_coords(
+    x: float,
+    y: float,
+    *,
+    coord_scale: float = COORD_SCALE,
+) -> tuple[float, float]:
     """Map Source-2 entity coordinates [0, 32768]^2 to clipped [-1, 1]^2."""
-    nx = max(-1.0, min(1.0, (x - COORD_CENTER) / COORD_SCALE))
-    ny = max(-1.0, min(1.0, (y - COORD_CENTER) / COORD_SCALE))
+    nx = max(-1.0, min(1.0, (x - COORD_CENTER) / coord_scale))
+    ny = max(-1.0, min(1.0, (y - COORD_CENTER) / coord_scale))
     return nx, ny
 
 
-def normalize_origin_coords(x: float, y: float) -> tuple[float, float]:
+def normalize_origin_coords(
+    x: float,
+    y: float,
+    *,
+    coord_scale: float = COORD_SCALE,
+) -> tuple[float, float]:
     """Map origin-centered ping/combat-log coordinates to clipped [-1, 1]^2."""
-    nx = max(-1.0, min(1.0, x / COORD_SCALE))
-    ny = max(-1.0, min(1.0, y / COORD_SCALE))
+    nx = max(-1.0, min(1.0, x / coord_scale))
+    ny = max(-1.0, min(1.0, y / coord_scale))
     return nx, ny
+
+
+def normalize_entity_coords_v2(x: float, y: float) -> tuple[float, float]:
+    """Map Source-2 entity coordinates using Schema v2 scale (COORD_SCALE_V2=9600)."""
+    return normalize_entity_coords(x, y, coord_scale=COORD_SCALE_V2)
+
+
+def normalize_origin_coords_v2(x: float, y: float) -> tuple[float, float]:
+    """Map origin-centered coordinates using Schema v2 scale (COORD_SCALE_V2=9600)."""
+    return normalize_origin_coords(x, y, coord_scale=COORD_SCALE_V2)
 
 
 def apply_t_swap_window(
@@ -315,21 +470,52 @@ def apply_t_swap_window(
 ]:
     """Apply canonical Radiant<->Dire T_180 swap operator on a (T, ...) window.
 
+    Supports both Schema v1 (64/12/24) and Schema v2 (80/16/32) seamlessly.
     This operator is an exact involution: T_swap(T_swap(X)) == X.
     """
+    schema_ver = infer_schema_version(
+        int(hero_x.shape[-1]), int(map_x.shape[-1]), int(global_x.shape[-1])
+    )
+    hero_flip = (
+        HERO_SIGN_FLIP_INDICES_V2 if schema_ver == SCHEMA_VERSION_V2 else HERO_SIGN_FLIP_INDICES
+    )
+    map_flip = (
+        MAP_SIGN_FLIP_INDICES_V2 if schema_ver == SCHEMA_VERSION_V2 else MAP_SIGN_FLIP_INDICES
+    )
+    glob_flip = (
+        GLOBAL_SIGN_FLIP_INDICES_V2 if schema_ver == SCHEMA_VERSION_V2 else GLOBAL_SIGN_FLIP_INDICES
+    )
+    glob_pairs = GLOBAL_SWAP_PAIRS_V2 if schema_ver == SCHEMA_VERSION_V2 else GLOBAL_SWAP_PAIRS
+
     swap_order = np.array([5, 6, 7, 8, 9, 0, 1, 2, 3, 4], dtype=np.int64)
 
     out_hero = hero_x[:, swap_order, :].copy()
-    out_hero[:, :, list(HERO_SIGN_FLIP_INDICES)] *= -1.0
+    out_hero[:, :, list(hero_flip)] *= -1.0
 
     out_map = map_x.copy()
-    out_map[:, :, list(MAP_SIGN_FLIP_INDICES)] *= -1.0
+    out_map[:, :, list(map_flip)] *= -1.0
+    # Under T_180, top<->bot lanes swap: exchange wave_top (7/11) <-> wave_bot (9/11)
+    # using same-binade delta so T_swap(T_swap(X)) == X is bit-for-bit exact in fp16/fp32/fp64.
+    tid_col = MAP_INDEX["type_id_norm"]
+    is_wave = out_map[:, :, MAP_INDEX["is_wave"]] > 0.5
+    if np.any(is_wave):
+        dtype = out_map.dtype.type
+        denom = float(len(MAP_TOKEN_TYPES) - 1)
+        top_val = dtype(float(MAP_TYPE_INDEX["wave_top"]) / denom)
+        bot_val = dtype(float(MAP_TYPE_INDEX["wave_bot"]) / denom)
+        delta_wave = bot_val - top_val
+        tid = out_map[:, :, tid_col]
+        is_top = is_wave & (np.abs(tid - top_val) < 1e-3)
+        is_bot = is_wave & (np.abs(tid - bot_val) < 1e-3)
+        out_map[:, :, tid_col] = np.where(
+            is_top, tid + delta_wave, np.where(is_bot, tid - delta_wave, tid)
+        )
 
     out_edges = edges_cl[:, swap_order, :, :][:, :, swap_order, :].copy()
 
     out_global = global_x.copy()
-    out_global[:, list(GLOBAL_SIGN_FLIP_INDICES)] *= -1.0
-    for idx_r, idx_d in GLOBAL_SWAP_PAIRS:
+    out_global[:, list(glob_flip)] *= -1.0
+    for idx_r, idx_d in glob_pairs:
         tmp = out_global[:, idx_r].copy()
         out_global[:, idx_r] = out_global[:, idx_d]
         out_global[:, idx_d] = tmp
@@ -342,18 +528,41 @@ def apply_event_tag_mask(
     map_x: NDArray[np.floating],
     global_x: NDArray[np.floating],
 ) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
-    """Zero out explicit event-tag channels for Benchmark 1 Event-Tag-Masked mode."""
+    """Zero out explicit event-tag channels for Benchmark 1 Event-Tag-Masked mode.
+
+    Supports both Schema v1 (64/12/24) and Schema v2 (80/16/32) seamlessly.
+    """
+    schema_ver = infer_schema_version(
+        int(hero_x.shape[-1]), int(map_x.shape[-1]), int(global_x.shape[-1])
+    )
+    hero_mask_cols = (
+        HERO_EVENT_TAG_MASK_INDICES_V2
+        if schema_ver == SCHEMA_VERSION_V2
+        else B1_MASKED_HERO_INDICES
+    )
+    glob_mask_cols = (
+        GLOBAL_EVENT_TAG_MASK_INDICES_V2
+        if schema_ver == SCHEMA_VERSION_V2
+        else B1_MASKED_GLOBAL_INDICES
+    )
+    map_mask_cols = (
+        MAP_EVENT_TAG_MASK_INDICES_V2
+        if schema_ver == SCHEMA_VERSION_V2
+        else (MAP_INDEX["hp_or_density"],)
+    )
+
     out_hero = hero_x.copy()
-    out_hero[:, :, list(B1_MASKED_HERO_INDICES)] = 0.0
+    out_hero[:, :, list(hero_mask_cols)] = 0.0
 
     out_map = map_x.copy()
     # Zero HP channel on Roshan and building tokens so death/damage events cannot leak.
-    hp_col = MAP_INDEX["hp_or_density"]
     is_bldg = out_map[:, :, MAP_INDEX["is_building"]] > 0.5
     is_rosh = out_map[:, :, MAP_INDEX["is_roshan"]] > 0.5
-    out_map[:, :, hp_col] = np.where(is_bldg | is_rosh, 0.0, out_map[:, :, hp_col])
+    bldg_or_rosh = is_bldg | is_rosh
+    for col in map_mask_cols:
+        out_map[:, :, col] = np.where(bldg_or_rosh, 0.0, out_map[:, :, col])
 
     out_global = global_x.copy()
-    out_global[:, list(B1_MASKED_GLOBAL_INDICES)] = 0.0
+    out_global[:, list(glob_mask_cols)] = 0.0
 
     return out_hero, out_map, out_global

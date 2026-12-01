@@ -15,18 +15,29 @@ from torch.utils.data import Dataset
 from moba2vec.config import read_json
 from moba2vec.schema import (
     COORD_SCALE,
+    COORD_SCALE_V2,
     DEFAULT_WINDOW_S,
     GLOBAL_MACRO_SHORTCUT_INDICES,
+    GLOBAL_MACRO_SHORTCUT_INDICES_V2,
     GLOBAL_NETWORTH_INDICES,
+    GLOBAL_NETWORTH_INDICES_V2,
     HERO_CL_ONLY_INDICES,
+    HERO_CL_ONLY_INDICES_V2,
     HERO_INDEX,
     HERO_MACRO_SHORTCUT_INDICES,
+    HERO_MACRO_SHORTCUT_INDICES_V2,
     HERO_NETWORTH_INDICES,
+    HERO_NETWORTH_INDICES_V2,
     HERO_ST_ONLY_INDICES,
+    HERO_ST_ONLY_INDICES_V2,
     MAP_INDEX,
     PREHORN_SECONDS,
+    SCHEMA_VERSION_V1,
+    SCHEMA_VERSION_V2,
     apply_event_tag_mask,
     apply_t_swap_window,
+    get_schema_dims,
+    infer_schema_version,
 )
 
 ModalityMode = Literal["full", "st_only", "cl_only", "st_cl"]
@@ -86,16 +97,39 @@ class ShardedMatchStore:
         index_obj = read_json(self.shard_root / "index.json")
         raw_matches = cast(Mapping[str, IndexedMatchMeta], index_obj["matches"])
         self._matches: dict[int, IndexedMatchMeta] = {int(k): v for k, v in raw_matches.items()}
+        self.schema_version: int = int(
+            cast(int, index_obj.get("schema_version", SCHEMA_VERSION_V1))
+        )
+        def_h, def_m, def_g, def_t = get_schema_dims(self.schema_version)
+        self.hero_dim: int = int(cast(int, index_obj.get("hero_dim", def_h)))
+        self.map_dim: int = int(cast(int, index_obj.get("map_dim", def_m)))
+        self.global_dim: int = int(cast(int, index_obj.get("global_dim", def_g)))
+        self.max_map_tokens: int = int(cast(int, index_obj.get("max_map_tokens", def_t)))
         self._handles: dict[int, _ShardHandle] = {}
 
     @override
     def __getstate__(self) -> dict[str, object]:
         # Drop memmap handles before pickling across DataLoader workers (fork/spawn safe).
-        return {"shard_root": self.shard_root, "_matches": self._matches}
+        return {
+            "shard_root": self.shard_root,
+            "_matches": self._matches,
+            "schema_version": self.schema_version,
+            "hero_dim": self.hero_dim,
+            "map_dim": self.map_dim,
+            "global_dim": self.global_dim,
+            "max_map_tokens": self.max_map_tokens,
+        }
 
     def __setstate__(self, state: dict[str, object]) -> None:
         self.shard_root = cast(Path, state["shard_root"])
         self._matches = cast(dict[int, IndexedMatchMeta], state["_matches"])
+        sv = int(cast(int, state.get("schema_version", SCHEMA_VERSION_V1)))
+        def_h, def_m, def_g, def_t = get_schema_dims(sv)
+        self.schema_version = sv
+        self.hero_dim = int(cast(int, state.get("hero_dim", def_h)))
+        self.map_dim = int(cast(int, state.get("map_dim", def_m)))
+        self.global_dim = int(cast(int, state.get("global_dim", def_g)))
+        self.max_map_tokens = int(cast(int, state.get("max_map_tokens", def_t)))
         self._handles = {}
 
     def _get_handle(self, shard_id: int) -> _ShardHandle:
@@ -181,14 +215,20 @@ def apply_ablation_and_masks(
     m_mask = out.map_mask.copy()
     edges = out.edges_cl.copy()
     glob = out.global_x.copy()
+    is_v2 = (
+        infer_schema_version(int(hero.shape[-1]), int(m_x.shape[-1]), int(glob.shape[-1]))
+        == SCHEMA_VERSION_V2
+    )
 
     if modality == "st_only":
-        hero[:, :, list(HERO_CL_ONLY_INDICES)] = 0.0
+        cl_cols = HERO_CL_ONLY_INDICES_V2 if is_v2 else HERO_CL_ONLY_INDICES
+        hero[:, :, list(cl_cols)] = 0.0
         m_x.fill(0.0)
         m_mask.fill(False)
         edges.fill(0.0)
     elif modality == "cl_only":
-        hero[:, :, list(HERO_ST_ONLY_INDICES)] = 0.0
+        st_cols = HERO_ST_ONLY_INDICES_V2 if is_v2 else HERO_ST_ONLY_INDICES
+        hero[:, :, list(st_cols)] = 0.0
         m_x.fill(0.0)
         m_mask.fill(False)
     elif modality == "st_cl":
@@ -196,8 +236,10 @@ def apply_ablation_and_masks(
         m_mask.fill(False)
 
     if drop_networth:
-        hero[:, :, list(HERO_NETWORTH_INDICES)] = 0.0
-        glob[:, list(GLOBAL_NETWORTH_INDICES)] = 0.0
+        nw_h = HERO_NETWORTH_INDICES_V2 if is_v2 else HERO_NETWORTH_INDICES
+        nw_g = GLOBAL_NETWORTH_INDICES_V2 if is_v2 else GLOBAL_NETWORTH_INDICES
+        hero[:, :, list(nw_h)] = 0.0
+        glob[:, list(nw_g)] = 0.0
 
     if event_tag_masked:
         hero, m_x, glob = apply_event_tag_mask(hero, m_x, glob)
@@ -245,7 +287,12 @@ def apply_b2_perturbation(
                 edges[t] = 0.0
                 glob[t] = glob[last_valid]
     elif kind == "spatial_jitter":
-        sigma = (150.0, 300.0, 600.0)[severity - 1] / COORD_SCALE
+        is_v2 = (
+            infer_schema_version(int(hero.shape[-1]), int(m_x.shape[-1]), int(glob.shape[-1]))
+            == SCHEMA_VERSION_V2
+        )
+        c_scale = COORD_SCALE_V2 if is_v2 else COORD_SCALE
+        sigma = (150.0, 300.0, 600.0)[severity - 1] / c_scale
         noise = rng.normal(0.0, sigma, size=(w, hero.shape[1], 2)).astype(np.float32)
         hero[:, :, HERO_INDEX["pos_x"]] = np.clip(
             hero[:, :, HERO_INDEX["pos_x"]] + noise[:, :, 0], -1.0, 1.0
@@ -334,8 +381,14 @@ def augment_ssl_window(
         hero[:, :, ev_cols] = sub
 
     if macro_dropout_p > 0.0 and float(rng.random()) < macro_dropout_p:
-        hero[:, :, list(HERO_MACRO_SHORTCUT_INDICES)] = 0.0
-        glob[:, list(GLOBAL_MACRO_SHORTCUT_INDICES)] = 0.0
+        is_v2 = (
+            infer_schema_version(int(hero.shape[-1]), int(m_x.shape[-1]), int(glob.shape[-1]))
+            == SCHEMA_VERSION_V2
+        )
+        macro_h = HERO_MACRO_SHORTCUT_INDICES_V2 if is_v2 else HERO_MACRO_SHORTCUT_INDICES
+        macro_g = GLOBAL_MACRO_SHORTCUT_INDICES_V2 if is_v2 else GLOBAL_MACRO_SHORTCUT_INDICES
+        hero[:, :, list(macro_h)] = 0.0
+        glob[:, list(macro_g)] = 0.0
 
     return WindowArrays(
         hero_x=hero,

@@ -1,0 +1,22 @@
+{
+  "args": {
+    "batch_size": 512,
+    "bootstrap_resamples": 2000,
+    "ckpt": "/home/ubuntu/moba2vec-storage/checkpoints/stage15c/moba2vec_v3_seed0/stage1_online.safetensors",
+    "eval_split": "val",
+    "max_b1_train_windows": 30000,
+    "num_workers": 4,
+    "profile": "pro_740",
+    "run_name": "v3_seed0",
+    "sections": [
+      "a",
+      "b",
+      "c"
+    ],
+    "seed": 0,
+    "split_name": "split_b_cross_patch"
+  },
+  "device": "cuda",
+  "git_sha": "48730ca",
+  "timestamp_utc": "2026-12-01T17:20:08Z"
+}

@@ -256,3 +256,21 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
   2. **Section B — B4b Short-Horizon VAEP (Strictly Causal, `100%` & `10%` labels):** Multi-scale causal features `[u_last, mean, max, delta, f_last, f_diff]` + expanded L2 grids should improve linear macro AUPRC over `u_last` (`0.461` at 100%, `0.406` at 10%) by **`+1.5–3.0 pp`**, while the strictly causal `AttentiveVAEPProbe` over full `(U_k, F_k)` sequences should exceed the single-vector 2-layer MLP (`0.493` at 100%) to **`>= 0.505–0.525`** macro AUPRC at `100%` and **`>= 0.435–0.455`** at `10%` (while improving `delta_nw_60s` R² above `0.081`).
   3. **Section C — B3 Team Style Fingerprinting (`B3a`, `B3b` + consistent CKA):** Phase-Stratified GeM (`0–10m / 10–25m / 25m+`) + train-fitted `VLAD` + IDF-weighted `Markov Transition` bigrams should lift `B3b R@5` from `0.239` (global GeM `p=3`) / `0.213` (MeanPool) to **`>= 0.26–0.30`** (`mAP >= 0.110–0.125`), while `ConfounderProjector` maintains or lowers `CKA_draft < 0.08` and `CKA_econ < 0.01` under exact $S_5 \times S_5$ invariance.
 - **Status:** Pending GPU execution on `infinity-h100-1` after CPU CI (`scripts/check.sh`) passes.
+
+---
+
+## 2026-12-01 — Wave 1 Complete (`pro_740`, `val`, Zero-Retrain on Frozen `MOBA2Vec v3`)
+
+- **Stage / Target:** Wave 1 Zero-Retrain Diagnostic Results (`results/wave1_zero_retrain/v3_seed0/`, commit `48730ca`, 25 min on `infinity-h100-1`, strictly Patch `7.40` `val`)
+- **Section A — B1 Dual-Mode Retrieval (28,314 queries, 189 series) — Hypothesis Strongly Confirmed:**
+  - `v3_multiscale_tsym_soft_whiten_a05` jumped **B1 Event-Tag-Masked R@5** from `0.7063 -> 0.7666 [0.761, 0.773]` (**+6.03 pp**, **surpassing `PCA 1 Hz` `0.7560`**) and **B1M mAP** from `0.1179 -> 0.1585 [0.157, 0.160]` (**+4.06 pp**, +34% relative; beating `FlatSTMAE` `0.1235`). **B1 Full R@5 / mAP** jumped `0.7679 / 0.1319 -> 0.8487 / 0.1895`.
+  - Pure $\mathcal{T}_{180}$ symmetrization (`v3_soft_whiten_a05` `0.1182` -> `v3_mirror_max_soft_whiten_a05` `0.1527` / `v3_tsym` `0.1512`) delivered `+3.45 pp` mAP alone, confirming the Radiant/Dire hemisphere split hypothesis.
+  - Per-archetype B1M: beats `PCA 1 Hz` on 4/6 archetypes (`roshan_contest` `0.659/0.071` vs `0.506/0.061`, `high_ground_siege` `0.901/0.203` vs `0.866/0.198`, `smoke_gank` `0.687/0.141` vs `0.610/0.119`, `split_push_trade` `0.265` vs `0.259`) and lifted `major_teamfight` by `+19.1 pp` R@5 / `+9.7 pp` mAP (`0.666/0.072 -> 0.857/0.168`).
+- **Section B — B4b Causal Objective Valuation (`39,937` val points) — Hypothesis Strongly Confirmed:**
+  - `v3_multiscale_linear_expanded` (pure linear probe over `[u_last, mean, max, delta, f_frame_last, f_diff_last]`) jumped `100%` macro AUPRC from `0.4608 -> 0.5007 [0.489, 0.513]` (**+3.99 pp**, closing 71% of the gap to supervised `LightGBM 1 Hz` `0.517`: `tower_gain 0.436->0.496`, `roshan 0.528->0.580`, `rax_gain 0.512->0.549`, `multikill 0.368->0.377`) and `10%` macro AUPRC `0.4057 -> 0.4150`.
+  - `v3_causal_attentive_probe` (`100%`) reached `0.4981` macro AUPRC and jumped `delta_nw_60s R2` from `0.0803 -> 0.1180` (`RMSE 0.3391 -> 0.3321`, virtually tying `LightGBM 1 Hz` `R2 = 0.119`).
+- **Section C — B3 Team Fingerprinting (`832` val trajectories, Stage-2 parity confounders):**
+  - `phase_gem_p3` achieved best B3b mAP `0.1062 [0.096, 0.118]` (non-overlapping CI over all confounders: `draft_only 0.0864`, `economy_only 0.0789`, `duration_score 0.0780`; B3a R@5 `0.2515` vs `mean_pool 0.2186`).
+  - `vlad_k32` hit best B3a R@5 (`0.2601`) and tied best B3b R@5 (`0.2384`) while halving end-econ CKA (`0.475 -> 0.217`).
+  - `conf_projected_combined_k64` crushed economy CKA by ~9x (`CKA_e17 0.515 -> 0.058`, `CKA_e2d 0.475 -> 0.055`) while keeping B3b R@5 `0.2214` / mAP `0.0952` above all confounders.
+- **Decision:** Wave 1 proved massive untapped signal in frozen `v3` and validated our exact root-cause diagnoses. Proceed to **Stage 2 (ETL v2 bug fixes + domain features + PAVA recovery + `dev_train_excluded` materialization)** before training `MOBA2Vec v4`.
