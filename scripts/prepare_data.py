@@ -144,6 +144,7 @@ def _select_match_ids(profile: str, manifest_path: Path, raw_files: dict[int, Pa
 
         if profile == "full_740_v2":
             excl_entries = splits["split_c1_excluded_ssl"]["dev_train_excluded"]
+            dropped_series_collisions: list[tuple[int, str]] = []
             for r in excl_entries:
                 mid = int(cast(int, r["match_id"]))
                 sgid = str(r["series_group_id"])
@@ -155,10 +156,17 @@ def _select_match_ids(profile: str, manifest_path: Path, raw_files: dict[int, Pa
                 if mid in b_val_ids or mid in b_test_ids:
                     raise ValueError(f"dev_train_excluded leaks match_id={mid} into B_val/B_test")
                 if sgid in b_val_series or sgid in b_test_series:
-                    raise ValueError(
-                        f"dev_train_excluded leaks series_group_id={sgid} into B_val/B_test"
-                    )
+                    # Drop cross-league Valve series_id collisions (e.g., series_1063861)
+                    # to guarantee 0% series_group_id overlap without mutating the manifest.
+                    dropped_series_collisions.append((mid, sgid))
+                    continue
                 ids.add(mid)
+            if dropped_series_collisions:
+                print(
+                    f"[prepare_data] Filtered {len(dropped_series_collisions)} dev_train_excluded "
+                    f"match(es) sharing series_group_id with B_val/B_test: "
+                    f"{dropped_series_collisions}"
+                )
 
         overlap = ids & b_test_ids
         if overlap:

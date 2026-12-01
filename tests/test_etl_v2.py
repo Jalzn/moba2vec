@@ -1253,6 +1253,22 @@ class TestETLV2EndToEndAndStore(unittest.TestCase):
             self.assertIn(2001, full_740_v2_ids)
             self.assertNotIn(1010, full_740_v2_ids)
 
+            # Verify cross-league series_group_id collision in dev_train_excluded is dropped cleanly
+            b_val_sgid = str(splits_obj["split_b_cross_patch"]["val"][0]["series_group_id"])
+            splits_obj["split_c1_excluded_ssl"]["dev_train_excluded"].append(
+                {
+                    "match_id": 2004,
+                    "series_group_id": b_val_sgid,
+                    "major_patch": "7.40",
+                    "league_tier": "excluded",
+                }
+            )
+            manifest_collision_path = tmp_p / "splits_manifest_collision.json"
+            write_json(manifest_collision_path, manifest)
+            filtered_ids = prep._select_match_ids("full_740_v2", manifest_collision_path, raw_files)
+            self.assertNotIn(2004, filtered_ids)
+            self.assertIn(2001, filtered_ids)
+
 
 class TestAuditRound1Regressions(unittest.TestCase):
     def test_pava_prehorn_after_cl_empty_prehorn_and_cumulative_drift(self) -> None:
