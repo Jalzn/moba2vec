@@ -1,0 +1,10 @@
+{
+  "arm": "v4_pro",
+  "device": "cuda",
+  "eval_split": "val",
+  "git_sha": "5049672",
+  "profile": "full_740_v2",
+  "seed": 0,
+  "split_name": "split_b_cross_patch",
+  "timestamp_utc": "2026-12-02T01:40:42Z"
+}

@@ -297,3 +297,67 @@ Append-only chronological record of experiments. Quantitative tables live in `pa
   2. **B4a / B4b / B4c Causal Online Forecasting:** Cross-Window Multi-Horizon Causal JEPA (`Δ ∈ {10, 30, 60}s`), Self-Supervised Future Global Delta, magnitude-preserving `f_diff` + direct signed global residuals, and Schema v2 domain features (unspent gold/buyback affordability, persistent items, Roshan respawn timer, `mod_teleporting`, symmetric 80-token packing) will close the remaining B4b linear/attentive VAEP gap to regularized **`LightGBM-Reg v2`** (`macro AUPRC >= 0.52–0.54`, `delta_nw R2 >= 0.13`), beat `Supervised E2E v4` at both `10%` and `100%` labels (especially B4a calibration & low-label efficiency), and push B4c `k=5s` AUROC **`>= 0.76`**.
   3. **B3 Team Style Fingerprinting (`r_own`) & Data Scaling (`v4_pro` `1,759` vs `v4_full740` `~5,155` matches):** Pure own-team `r_own(t)` + `Phase-GeM`/`VLAD` will lift exact $S_5 \times S_5$-invariant `B3b mAP` above Wave 1 `0.1062` while keeping low confounder CKA, and `3.1×` Patch `7.40` SSL pretraining (`v4_full740`) will deliver Holm-Bonferroni-significant (`D7`, $\alpha=0.05$) gains over `v4_pro` on B1 Masked and low-label B4.
 - **Status:** Pending CPU CI (`scripts/check.sh`) verification before H100 execution.
+
+---
+
+## 2026-12-02 — Stage 3 `v4_pro_seed0` Complete (`full_740_v2`, `val`, 40 Epochs Core Pro)
+
+- **Stage / Target:** Stage 3 `MOBA2Vec v4` Core Pro (`results/stage3_v4/v4_pro_seed0/`, commit `5049672`, 100% Patch `7.40`, `20.98M` params, `1,759` train / `433` val Core Pro matches)
+- **Latent Geometry:** `val_rankme = 149.24` (`sym = 114.3`, `rankme_gate_passed = True`), `val_uniformity = -3.801` (vs `-0.336` in `v3`), `align = 0.147`, `pent = 4.00` (zero collapse).
+- **Headline Results (`full_740_v2 val`, frozen backbone):**
+  - **B4b Short-Horizon Objective Valuation (Massive Breakthrough):**
+    - `100%` linear multi-scale: **`0.5639 [0.5535, 0.5745]`** macro AUPRC (**+10.31 pp vs `v3` `0.4608`**, **+4.66 pp above `v1 LightGBM 1 Hz` `0.5173`**! `roshan 0.6889`, `rax 0.6360`, `tower 0.5291`, `multikill 0.4016`), `dNW R2 = 0.1399`.
+    - `100%` `AttentiveVAEPProbe`: **`0.5601 [0.5505, 0.5707]`** (`roshan = 0.7010`!), **`dNW R2 = 0.1438` (`RMSE = 0.3260`, +79% relative vs `v3` `0.0803`)**.
+    - `10%` linear multi-scale: **`0.5295 [0.5198, 0.5406]`** macro AUPRC & **`dNW R2 = 0.1199`** — frozen `v4` at **10% labels** surpasses `v1 LightGBM 1 Hz` at **100% labels**!
+  - **B1 Dual-Mode Retrieval (Single-Pass Native $\mathcal{T}_{180}$-Invariant `z_sym`):**
+    - `multiscale_z_sym_soft_whiten`: **B1 Masked R@5 = `0.7974 [0.791, 0.804]`** (**+9.11 pp vs `v3`**, **+4.14 pp vs `v1 PCA 1 Hz`**, `NDCG@10 = 0.2717`), **B1 Full R@5 = `0.8289` (`NDCG@10 = 0.2910`)**. `roshan_contest` Masked R@5 jumped to **`0.9019`** (`mAP = 0.0970`), `early_laning_dive = 0.9103`, `major_teamfight = 0.8674`, `split_push_trade = 0.2853`.
+    - *Diagnostic note:* Full-list B1M mAP (`0.1181`) is held back by strong KoLeo hypersphere repulsion (`unif = -3.801`); lowering `lambda_koleo` slightly is a clean lever for `v4_full740` if desired.
+  - **B4c Early Teamfight (`val`):** `k=0s: 0.7207`, `k=3s: 0.7388`, `k=5s: 0.7539` (all higher than `v3` `0.712 / 0.735 / 0.750`).
+  - **B4a WinProb (`val`):** `100% NLL = 0.4830 (ECE = 0.0453)`, `10% NLL = 0.5044 (ECE = 0.0528, beating v3 0.067 and LGBM-Reg 10% 0.057)`.
+  - **B3 Team Style (`r_own` pure team trajectory):** `r_own_conf_projected_combined_k64` hit **`B3b R@5 = 0.2762 [0.241, 0.312]`** and **`mAP = 0.1141 [0.102, 0.127]`** (vs `v3 MeanPool 0.218 / 0.100`, `Draft-Only 0.202 / 0.087`) with **`CKA_econ17 = 0.047`, `CKA_dur = 0.049`, `CKA_end2d = 0.038`**! Unprojected `r_own_phase_gem_p3` already hit `B3b R@5 = 0.2733` with `CKA_econ17 = 0.118` (4.4x lower than `v3`).
+- **Next:** Running `lgbm_reg_v2_seed0` (fair Schema-v2 `LightGBM-Reg + PCA 1 Hz` baseline), followed by `v4_full740_seed0`, `supervised_e2e_v4_seed0`, and `compare_d7` Holm-Bonferroni tests.
+
+---
+
+## 2026-12-02 — Stage 3 Head-to-Head (`v4_pro_seed0` vs `lgbm_reg_v2_seed0`) + D7 Holm-Bonferroni (`full_740_v2 val`)
+
+- **Stage / Target:** Fair Schema-v2 Tabular Comparison (`results/stage3_v4/lgbm_reg_v2_seed0/`, `results/stage3_v4/d7_v4pro_vs_lgbmv2/`, 10,000 series-paired permutations, Holm-Bonferroni $\alpha=0.05$)
+- **Head-to-Head Findings (`MOBA2Vec v4` frozen + linear probe vs regularized `LightGBM-Reg v2` / `PCA 1 Hz v2` on identical Schema-v2 `full_740_v2 val`):**
+  - **B4b Short-Horizon Objective Valuation — Decisive `v4` Win at BOTH 100% and 10%:**
+    - `100%`: `v4_pro` linear **`0.5639`** (`Attentive 0.5601`, `dNW R2 = 0.1438`) beats `LightGBM-Reg v2` **`0.5463`** (`dNW R2 = 0.1223`) by **+1.76 pp** (winning Roshan `0.701 vs 0.657`, Rax `0.636 vs 0.609`, Multikill `0.402 vs 0.367`; trees lead only Tower `0.552 vs 0.529`).
+    - `10%`: `v4_pro` linear **`0.5295`** (`dNW R2 = 0.1199`) crushes `LightGBM-Reg v2` **`0.4725`** (`dNW R2 = 0.0747`) by **+5.70 pp**, winning all 4 objective groups (`p_holm = 0.0026` on `obj_brier`, `obj_nll`, and `dnw_mse`!).
+  - **B4c Early Teamfight — Decisive `v4` Win Across All Horizons:** `k=0s: 0.7207 vs 0.7026` (**+1.81 pp**, `brier p_holm = 0.0372`), `k=3s: 0.7388 vs 0.7232` (**+1.56 pp**), `k=5s: 0.7539 vs 0.7323` (**+2.16 pp**, `brier p_holm = 0.0070`, `nll p_holm = 0.0045`).
+  - **B1 Event-Tag-Masked Retrieval:** `v4_pro` single-pass `z_sym` wins **B1M R@5 (`0.7974 vs 0.7603`, +3.71 pp, `p_holm = 0.0026`)**, dominating `roshan_contest` (`0.9019 vs 0.4841`, **+41.8 pp R@5 / +61% mAP**) and `smoke_gank` (`0.6576 vs 0.6103`); `PCA 1 Hz v2` retains B1F (`0.8847 vs 0.8289`) and B1M full-list mAP (`0.1747 vs 0.1181`, `p_holm = 0.0026`).
+  - **B4a WinProb:** `LightGBM-Reg v2` leads `100%` (`NLL 0.4524 vs 0.4830`, `p_holm = 0.0032`), while `10%` is statistically tied (`NLL p_holm = 0.9038`, `Brier p_holm = 0.9038`, `v4` better calibrated `ECE 0.0528 vs 0.0676`).
+- **Next:** Running `supervised_e2e_v4_seed0` (identifiability control: same v4 architecture trained from scratch) followed by `v4_full740_seed0` (`3.1×` SSL scaling with `dev_train_excluded`) and full 4-arm `compare_d7`.
+
+---
+
+## 2026-12-02 — Stage 3 Identifiability Control Complete (`supervised_e2e_v4_seed0`) + D7 (`v4_pro` vs `E2E`)
+
+- **Stage / Target:** Identifiability Control (`results/stage3_v4/supervised_e2e_v4_seed0/`, `results/stage3_v4/d7_v4pro_vs_e2e/`, same `FrameEncoderV4 + EquivariantSegmentEncoderV4` trained supervised from scratch for 12 epochs per task on `full_740_v2 val`)
+- **Two Major Scientific Findings:**
+  1. **Architecture Dominance Over Trees (`Supervised E2E v4` vs `LightGBM-Reg v2` on identical Schema-v2):**
+     - **B4b `100%`:** `E2E_v4` reaches **`0.6357`** macro AUPRC vs `LightGBM-Reg v2` `0.5463` (**+8.94 pp**! `rax 0.7365 vs 0.6090`, `tower 0.6831 vs 0.5520`, `roshan 0.7046 vs 0.6568`, `multikill 0.4184 vs 0.3674`, `dNW R2 0.1664 vs 0.1223`).
+     - **B4b `10%`:** `E2E_v4` reaches **`0.5644`** vs `LightGBM-Reg v2` `0.4725` (**+9.19 pp**).
+     - **B4c Teamfights:** `E2E_v4` reaches **`0.7264 / 0.7504 / 0.7648`** vs `LightGBM-Reg v2` `0.7026 / 0.7232 / 0.7323` (**+2.4 to +3.3 pp AUROC**).
+     - **B4a WinProb:** `E2E_v4` ties `LightGBM-Reg v2` at `100%` (`0.4552 vs 0.4524`) and edges it at `10%` (`NLL 0.4933 vs 0.4943`, `AUROC 0.8479 vs 0.8429`).
+  2. **Frozen Universal SSL (`v4_pro`) vs 7 Dedicated Supervised Models (`E2E_v4`):**
+     - Frozen `v4_pro` (1 backbone + linear probe) **beats `E2E_v4` with Holm-Bonferroni significance on `B4b 10% dNW`** (`R2 = 0.1199 vs 0.0917`, `+30.8%` relative, `p_holm = 0.0072`), beats `E2E_v4` on `10%` Roshan (`0.660 vs 0.652`), `10%` Multikill (`0.378 vs 0.373`), and `B4a 10%` calibration (`ECE 0.0528 vs 0.0670`), ties `E2E_v4` statistically on `B4c k=5s` (`p_holm = 0.1965`) and `B4a 10%` (`p_holm = 0.1965`), AND uniquely solves B1 (`0.7974` Masked R@5) and B3 (`0.2762` B3b R@5, `CKA <= 0.049`).
+     - At `100%` labels, `E2E_v4` sets a strong supervised upper bound (`0.6357 vs 0.5639` B4b), clearly showing the headroom available for **`v4_full740` (`3.1×` SSL data scaling)** and SSL-initialized fine-tuning.
+- **Next:** Launched `v4_full740_seed0` (`~5,155` Patch 7.40 matches, 16 epochs = 5,152 steps = `1.32M` segments) via `nohup` on `infinity-h100-1`.
+
+---
+
+## 2026-12-02 — Stage 3 Complete: `v4_full740_seed0` (`3.1×` SSL Scaling) + Full 4-Arm D7 Holm-Bonferroni (`full_740_v2 val`)
+
+- **Stage / Target:** Stage 3 SSL Scaling & Full Identifiability Matrix (`results/stage3_v4/v4_full740_seed0/`, `results/stage3_v4/d7_v4full_vs_v4pro/`, `results/stage3_v4/d7_stage3_all_vs_lgbm/`, 16 epochs over `5,159` Patch `7.40` matches = `1,759` Core Pro + `190` qual + `3,210` `dev_train_excluded`, 10,000 series-paired permutations, Holm-Bonferroni $\alpha=0.05$)
+- **SSL Scaling Law Confirmed (`v4_full740` vs `v4_pro` — 19/28 Significant Improvements, 0 Regressions!):**
+  - **B4b `100%` (Linear / Attentive):** `0.5639 ->` **`0.5794`** macro AUPRC (`dNW R2 0.1399 ->` **`0.1558`**, Attentive **`0.1564`** & **`Roshan = 0.7111`** surpassing `Supervised E2E` `0.7046`!; `p_holm = 0.0028` on Brier, NLL, MSE).
+  - **B4b `10%` (Linear):** `0.5295 ->` **`0.5420`** macro AUPRC (`+6.95 pp` over `LightGBM-Reg v2` `0.4725`!) & **`dNW R2 = 0.1319`** (`+44%` over `Supervised E2E` `0.0917`, `+77%` over `LightGBM-Reg v2` `0.0747`; `p_holm = 0.0028`).
+  - **B4c Early Teamfight:** `k=0s: 0.7207 ->` **`0.7270`** (surpasses `Supervised E2E` `0.7264`!), `k=3s: 0.7388 ->` **`0.7462`**, `k=5s: 0.7539 ->` **`0.7609`** (`NLL 0.5772`, beats `Supervised E2E` `0.5789`!; all 6 Brier/NLL tests `p_holm <= 0.012`).
+  - **B1 Event-Tag-Masked (Single-Pass `z_sym`):** `R@5 0.7974 ->` **`0.8032`** (`roshan_contest = 0.9269` vs `PCA_v2 0.4841`, **+44.3 pp**!), `NDCG@10 0.2717 ->` **`0.2798`**, `B1M mAP p_holm = 0.0028`.
+  - **B4a `100%`:** `NLL 0.4830 ->` **`0.4757`**, `Brier` statistically tied with `LightGBM-Reg v2` (`p_holm = 0.156`).
+- **Frozen `v4_full740` vs Regularized `LightGBM-Reg v2` (`d7_stage3_all_vs_lgbm`):** **18 statistically significant Holm-Bonferroni wins (`p_holm = 0.0068`)** across B4b `100%` (Brier, NLL, MSE), B4b `10%` (Brier, NLL, MSE), ALL 6 B4c horizons (Brier & NLL at `0s/3s/5s`), and B1 Masked R@5 (`+4.29 pp`)!
+- **Subtle Domain-Purity Finding in B3:** While non-pro `excluded` data universally boosts physical/tactical dynamics (B1/B4b/B4c), pro-only `v4_pro` (`B3b R@5 = 0.2762 / mAP = 0.1141`) outperformed `v4_full740` (`0.2526 / 0.1058`, `CKA_e17 = 0.034`) on pro team style fingerprinting — showing that broad pretraining captures universal game mechanics whereas pro-domain alignment sharpens pro-team identity.
+- **Next:** Stage 4 (`MOBA2Vec v5` Factorized Spatio-Temporal Backbone `(B, W, 10, d)` + Slow-Fast Context + New Benchmarks: B2-Hard, Fog-of-War, Per-Player Credit Assignment, and `split_c2_qual_to_lan` / `split_a_chronological`).

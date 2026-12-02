@@ -1,0 +1,9 @@
+{
+  "arm": "compare_d7",
+  "baseline_dir": "/home/ubuntu/moba2vec/results/stage3_v4/lgbm_reg_v2_seed0",
+  "candidate_dirs": [
+    "/home/ubuntu/moba2vec/results/stage3_v4/v4_pro_seed0"
+  ],
+  "git_sha": "5049672",
+  "timestamp_utc": "2026-12-02T01:59:33Z"
+}
