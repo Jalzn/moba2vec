@@ -45,7 +45,7 @@ from moba2vec.schema import (
     GLOBAL_DIM,
     HERO_DIM,
     MAP_TOKEN_DIM,
-    apply_event_tag_mask,
+    apply_event_tag_mask_window,
     apply_t_swap_window,
 )
 
@@ -165,7 +165,9 @@ class _RichWindowDataset(Dataset[dict[str, torch.Tensor]]):
         if self.apply_t_swap:
             hero, m_x, edges, glob = apply_t_swap_window(hero, m_x, edges, glob)
         if self.mask_event_tags:
-            hero, m_x, glob = apply_event_tag_mask(hero, m_x, glob)
+            hero, m_x, m_mask, edges, glob = apply_event_tag_mask_window(
+                hero, m_x, m_mask, edges, glob
+            )
 
         return {
             "hero_x": torch.from_numpy(np.ascontiguousarray(hero, dtype=np.float32)),
@@ -883,8 +885,9 @@ def _compute_b4b_metrics_with_ci(
 
     for j, name in enumerate(B4B_OBJECTIVE_NAMES):
         yt = y_obj_eval[:, j].astype(np.int64)
-        yp = np.clip(ev_probs[:, j].astype(np.float64), 1e-6, 1.0 - 1e-6)
-        m = binary_prob_metrics(yt, yp)
+        raw_p = ev_probs[:, j].astype(np.float64)
+        yp = np.clip(raw_p, 1e-6, 1.0 - 1e-6)
+        m = binary_prob_metrics(yt, raw_p)
         brier_ci = cluster_bootstrap_ci(
             ((yp - yt.astype(np.float64)) ** 2).tolist(),
             eval_series,
@@ -893,7 +896,7 @@ def _compute_b4b_metrics_with_ci(
         )
         ap_point = float(m["auprc"])
         if n_series >= 2 and bootstrap_resamples > 0 and np.isfinite(ap_point):
-            boot_aps = _series_bootstrap_auprc_samples(yt, yp, series_idx, series_weights)
+            boot_aps = _series_bootstrap_auprc_samples(yt, raw_p, series_idx, series_weights)
             valid_aps = boot_aps[np.isfinite(boot_aps)]
             if valid_aps.size > 0:
                 lo, hi = np.percentile(valid_aps, [2.5, 97.5]).tolist()
@@ -973,6 +976,7 @@ def evaluate_b4b_multiscale_linear(
     alpha_grid: Sequence[float] = RIDGE_ALPHA_GRID_EXPANDED,
     seed: int = 0,
     bootstrap_resamples: int = 2000,
+    tune_series: Sequence[str] | None = None,
     out_preds: dict[str, NDArray[np.float64]] | None = None,
 ) -> dict[str, object]:
     """L2 LogisticRegression + Ridge with expanded grids, tuned strictly on train_tune."""
@@ -981,9 +985,20 @@ def evaluate_b4b_multiscale_linear(
     y_obj_tr = np.asarray(y_obj_train, dtype=np.int64)[mask]
     y_nw_tr = np.asarray(y_nw_train, dtype=np.float64)[mask]
 
+    if tune_series is not None and label_fraction < 0.999:
+        tu_min = 2 if len(set(tune_series)) >= 2 else 1
+        tu_mask = series_subsample_mask(tune_series, label_fraction, seed + 1009, min_series=tu_min)
+        x_tu = np.asarray(x_tune, dtype=np.float64)[tu_mask]
+        y_obj_tu_eff = np.asarray(y_obj_tune, dtype=np.int64)[tu_mask]
+        y_nw_tu_eff = np.asarray(y_nw_tune, dtype=np.float64)[tu_mask]
+    else:
+        x_tu = np.asarray(x_tune, dtype=np.float64)
+        y_obj_tu_eff = np.asarray(y_obj_tune, dtype=np.int64)
+        y_nw_tu_eff = np.asarray(y_nw_tune, dtype=np.float64)
+
     scaler = StandardScaler()
     x_tr_s = np.asarray(scaler.fit_transform(x_tr), dtype=np.float64)
-    x_tu_s = np.asarray(scaler.transform(np.asarray(x_tune, dtype=np.float64)), dtype=np.float64)
+    x_tu_s = np.asarray(scaler.transform(x_tu), dtype=np.float64)
     x_ev_s = np.asarray(scaler.transform(np.asarray(x_eval, dtype=np.float64)), dtype=np.float64)
 
     n_eval = x_ev_s.shape[0]
@@ -993,7 +1008,7 @@ def evaluate_b4b_multiscale_linear(
 
     for j in range(n_obj):
         yt_j = y_obj_tr[:, j]
-        yu_j = np.asarray(y_obj_tune[:, j], dtype=np.int64)
+        yu_j = y_obj_tu_eff[:, j]
         if np.unique(yt_j).size < 2:
             ev_probs[:, j] = float(np.mean(yt_j)) if yt_j.size > 0 else 0.0
             extras.append({"skipped_single_class": True, "best_c": float("nan")})
@@ -1021,7 +1036,7 @@ def evaluate_b4b_multiscale_linear(
         extras.append({"best_c": best_c, "tune_log_loss": best_tu_nll})
 
     # Continuous Delta-NW_60s Ridge regression
-    y_nw_tu = np.asarray(y_nw_tune, dtype=np.float64)
+    y_nw_tu = y_nw_tu_eff
     best_alpha = float(alpha_grid[0])
     best_mse = float("inf")
     best_reg: Ridge | None = None
@@ -1053,6 +1068,7 @@ def evaluate_b4b_multiscale_linear(
     return {
         "label_fraction": label_fraction,
         "n_train": int(x_tr.shape[0]),
+        "n_tune": int(x_tu.shape[0]),
         "feature_dim": int(x_tr.shape[1]),
         "delta_nw_best_alpha": best_alpha,
         **metrics,
@@ -1120,6 +1136,7 @@ def train_eval_b4b_resmlp_probe(
     nw_loss_weight: float = 0.25,
     seed: int = 0,
     bootstrap_resamples: int = 2000,
+    tune_series: Sequence[str] | None = None,
     out_preds: dict[str, NDArray[np.float64]] | None = None,
 ) -> dict[str, object]:
     """Train 2-layer SwiGLU ResMLP over frozen causal features with strict train_tune selection."""
@@ -1128,16 +1145,27 @@ def train_eval_b4b_resmlp_probe(
     y_obj_tr = np.asarray(y_obj_train, dtype=np.float32)[mask]
     y_nw_tr_raw = np.asarray(y_nw_train, dtype=np.float64)[mask]
 
+    if tune_series is not None and label_fraction < 0.999:
+        tu_min = 2 if len(set(tune_series)) >= 2 else 1
+        tu_mask = series_subsample_mask(tune_series, label_fraction, seed + 1009, min_series=tu_min)
+        x_tu_raw = np.asarray(x_tune, dtype=np.float64)[tu_mask]
+        y_obj_tu_raw = np.asarray(y_obj_tune, dtype=np.float32)[tu_mask]
+        y_nw_tu_raw = np.asarray(y_nw_tune, dtype=np.float64)[tu_mask]
+    else:
+        x_tu_raw = np.asarray(x_tune, dtype=np.float64)
+        y_obj_tu_raw = np.asarray(y_obj_tune, dtype=np.float32)
+        y_nw_tu_raw = np.asarray(y_nw_tune, dtype=np.float64)
+
     scaler = StandardScaler()
     x_tr_s = np.asarray(scaler.fit_transform(x_tr_raw), dtype=np.float32)
-    x_tu_s = np.asarray(scaler.transform(np.asarray(x_tune, dtype=np.float64)), dtype=np.float32)
+    x_tu_s = np.asarray(scaler.transform(x_tu_raw), dtype=np.float32)
     x_ev_s = np.asarray(scaler.transform(np.asarray(x_eval, dtype=np.float64)), dtype=np.float32)
 
     nw_mean = float(np.mean(y_nw_tr_raw))
     nw_std = max(1e-6, float(np.std(y_nw_tr_raw)))
     y_nw_tr = ((y_nw_tr_raw - nw_mean) / nw_std).astype(np.float32)
-    y_nw_tu = ((np.asarray(y_nw_tune, dtype=np.float64) - nw_mean) / nw_std).astype(np.float32)
-    y_obj_tu = np.asarray(y_obj_tune, dtype=np.float32)
+    y_nw_tu = ((y_nw_tu_raw - nw_mean) / nw_std).astype(np.float32)
+    y_obj_tu = y_obj_tu_raw
 
     bce_fn = nn.BCEWithLogitsLoss()
     huber_fn = nn.SmoothL1Loss(beta=1.0)
@@ -1256,6 +1284,7 @@ def train_eval_b4b_resmlp_probe(
     return {
         "label_fraction": label_fraction,
         "n_train": int(n_tr),
+        "n_tune": int(n_tu),
         "hidden_dim": hidden_dim,
         "best_hp": best_hp,
         **metrics,
@@ -1399,6 +1428,7 @@ def train_eval_b4b_attentive_probe(
     nw_loss_weight: float = 0.25,
     seed: int = 0,
     bootstrap_resamples: int = 2000,
+    tune_series: Sequence[str] | None = None,
     out_preds: dict[str, NDArray[np.float64]] | None = None,
 ) -> dict[str, object]:
     """Train & evaluate strictly causal AttentiveVAEPProbe with mini-batch fp16->fp32 casting."""
@@ -1407,17 +1437,30 @@ def train_eval_b4b_attentive_probe(
     y_obj_tr = np.asarray(y_obj_train, dtype=np.float32)[tr_indices]
     y_nw_tr_raw = np.asarray(y_nw_train, dtype=np.float64)[tr_indices]
 
+    if tune_series is not None and label_fraction < 0.999:
+        tu_min = 2 if len(set(tune_series)) >= 2 else 1
+        tu_mask = series_subsample_mask(tune_series, label_fraction, seed + 1009, min_series=tu_min)
+        tu_indices = np.flatnonzero(tu_mask)
+        seq_u_tu_eff = seq_u_tune[tu_indices]
+        frame_f_tu_eff = frame_f_tune[tu_indices]
+        y_obj_tu = np.asarray(y_obj_tune, dtype=np.float32)[tu_indices]
+        y_nw_tu_raw = np.asarray(y_nw_tune, dtype=np.float64)[tu_indices]
+    else:
+        seq_u_tu_eff = seq_u_tune
+        frame_f_tu_eff = frame_f_tune
+        y_obj_tu = np.asarray(y_obj_tune, dtype=np.float32)
+        y_nw_tu_raw = np.asarray(y_nw_tune, dtype=np.float64)
+
     nw_mean = float(np.mean(y_nw_tr_raw))
     nw_std = max(1e-6, float(np.std(y_nw_tr_raw)))
     y_nw_tr = ((y_nw_tr_raw - nw_mean) / nw_std).astype(np.float32)
-    y_nw_tu = ((np.asarray(y_nw_tune, dtype=np.float64) - nw_mean) / nw_std).astype(np.float32)
-    y_obj_tu = np.asarray(y_obj_tune, dtype=np.float32)
+    y_nw_tu = ((y_nw_tu_raw - nw_mean) / nw_std).astype(np.float32)
 
     d_seg = int(seq_u_train.shape[2])
     d_frame = int(frame_f_train.shape[2])
     max_win = max(64, int(seq_u_train.shape[1]) + 4)
     n_tr = int(tr_indices.size)
-    n_tu = int(seq_u_tune.shape[0])
+    n_tu = int(seq_u_tu_eff.shape[0])
     n_ev = int(seq_u_eval.shape[0])
 
     bce_fn = nn.BCEWithLogitsLoss()
@@ -1449,10 +1492,10 @@ def train_eval_b4b_attentive_probe(
             ).to(device)
             y_obj_tr_dev = torch.from_numpy(y_obj_tr).to(device)
             y_nw_tr_dev = torch.from_numpy(y_nw_tr).to(device)
-            u_tu_dev = torch.from_numpy(np.ascontiguousarray(seq_u_tune, dtype=np.float16)).to(
+            u_tu_dev = torch.from_numpy(np.ascontiguousarray(seq_u_tu_eff, dtype=np.float16)).to(
                 device
             )
-            f_tu_dev = torch.from_numpy(np.ascontiguousarray(frame_f_tune, dtype=np.float16)).to(
+            f_tu_dev = torch.from_numpy(np.ascontiguousarray(frame_f_tu_eff, dtype=np.float16)).to(
                 device
             )
             y_obj_tu_dev = torch.from_numpy(y_obj_tu).to(device)
@@ -1542,14 +1585,14 @@ def train_eval_b4b_attentive_probe(
                         else:
                             ub = (
                                 torch.from_numpy(
-                                    np.ascontiguousarray(seq_u_tune[i0:i1], dtype=np.float16)
+                                    np.ascontiguousarray(seq_u_tu_eff[i0:i1], dtype=np.float16)
                                 )
                                 .to(device)
                                 .float()
                             )
                             fb = (
                                 torch.from_numpy(
-                                    np.ascontiguousarray(frame_f_tune[i0:i1], dtype=np.float16)
+                                    np.ascontiguousarray(frame_f_tu_eff[i0:i1], dtype=np.float16)
                                 )
                                 .to(device)
                                 .float()
@@ -1641,6 +1684,7 @@ def train_eval_b4b_attentive_probe(
     return {
         "label_fraction": label_fraction,
         "n_train": n_tr,
+        "n_tune": n_tu,
         "d_probe": d_probe,
         "num_queries": num_queries,
         "num_heads": num_heads,

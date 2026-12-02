@@ -68,6 +68,7 @@ class Stage1TrainConfig:
     event_drop_p: float = 0.15
     macro_dropout_p: float = 0.0
     enable_t_swap: bool = True
+    permute_slots_train: bool = False
     modality: ModalityMode = "full"
     drop_networth: bool = False
     temporal_step_s: int = 1
@@ -312,6 +313,7 @@ def train_moba2vec_stage1(
     history: list[dict[str, float]] = []
 
     for epoch in range(cfg.epochs):
+        train_ds.set_epoch(epoch)
         model.train()
         ep_total: list[float] = []
         ep_jepa: list[float] = []
@@ -511,6 +513,7 @@ def train_flat_stmae(
     history: list[dict[str, float]] = []
 
     for epoch in range(cfg.epochs):
+        train_ds.set_epoch(epoch)
         model.train()
         ep_loss: list[float] = []
         for batch in train_loader:
@@ -531,6 +534,7 @@ def train_flat_stmae(
                     mask_ratio=cfg.mask_ratio,
                     suffix_prob=cfg.suffix_prob,
                     causal_prob=cfg.causal_prob,
+                    permute_slots=cfg.permute_slots_train or model.cfg.permute_slots_train,
                 )
             loss.backward()
             if cfg.grad_clip > 0.0:
@@ -542,28 +546,45 @@ def train_flat_stmae(
         model.eval()
         val_losses: list[float] = []
         val_embs: list[torch.Tensor] = []
+        val_embs2: list[torch.Tensor] = []
         with torch.no_grad():
             for batch in val_loader:
                 v1 = cast(Mapping[str, torch.Tensor], batch["view1"])
+                v2 = cast(Mapping[str, torch.Tensor], batch["view2"])
                 h1, m1, mk1, e1, g1 = _flatten_ssl_view(v1, device)
+                h2, m2, mk2, e2, g2 = _flatten_ssl_view(v2, device)
                 with _autocast_ctx(device, cfg.use_amp_bf16):
-                    vloss, vemb = model(h1, m1, mk1, e1, g1, mask_ratio=cfg.mask_ratio)
+                    vloss, _ = model(
+                        h1, m1, mk1, e1, g1, mask_ratio=cfg.mask_ratio, suffix_prob=cfg.suffix_prob
+                    )
+                    z1 = model.encode_window(h1, m1, mk1, e1, g1, causal=False)
+                    z2 = model.encode_window(h2, m2, mk2, e2, g2, causal=False)
                 val_losses.append(float(vloss.item()))
-                val_embs.append(vemb.float().cpu())
+                val_embs.append(z1.float().cpu())
+                val_embs2.append(z2.float().cpu())
 
-        val_rankme = compute_rankme(torch.cat(val_embs, dim=0)) if val_embs else 0.0
+        if val_embs:
+            z1_all = torch.cat(val_embs, dim=0)
+            z2_all = torch.cat(val_embs2, dim=0)
+            val_rankme = compute_rankme(z1_all)
+            val_align, val_unif = compute_alignment_uniformity(z1_all, z2_all)
+        else:
+            val_rankme, val_align, val_unif = 0.0, 0.0, 0.0
         row = {
             "epoch": float(epoch + 1),
             "lr": float(optimizer.param_groups[0]["lr"]),
             "train_mse_loss": float(np.mean(ep_loss)) if ep_loss else float("nan"),
             "val_mse_loss": float(np.mean(val_losses)) if val_losses else float("nan"),
             "val_rankme": val_rankme,
+            "val_alignment": val_align,
+            "val_uniformity": val_unif,
         }
         history.append(row)
         print(
             f"[FlatSTMAE] epoch {epoch + 1:02d}/{cfg.epochs} | "
             f"train_mse={row['train_mse_loss']:.4f} val_mse={row['val_mse_loss']:.4f} | "
-            f"val_rankme={row['val_rankme']:.1f}",
+            f"val_rankme={row['val_rankme']:.1f} align={row['val_alignment']:.3f} "
+            f"unif={row['val_uniformity']:.3f}",
             flush=True,
         )
 

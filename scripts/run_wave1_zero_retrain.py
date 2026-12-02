@@ -425,6 +425,7 @@ def run_section_b_b4b(
 
     y_obj_tu = np.array([s.objective_labels for s in b4b_tu], dtype=np.int64)
     y_nw_tu = np.array([s.delta_nw_60s for s in b4b_tu], dtype=np.float64)
+    ser_tu = [s.series_group_id for s in b4b_tu]
 
     y_obj_va = np.array([s.objective_labels for s in b4b_va], dtype=np.int64)
     y_nw_va = np.array([s.delta_nw_60s for s in b4b_va], dtype=np.float64)
@@ -463,6 +464,7 @@ def run_section_b_b4b(
             label_fraction=frac,
             seed=seed,
             bootstrap_resamples=bootstrap_resamples,
+            tune_series=ser_tu,
         )
         out["v3_multiscale_linear_expanded"][fk] = evaluate_b4b_multiscale_linear(
             ms_tr,
@@ -479,6 +481,7 @@ def run_section_b_b4b(
             label_fraction=frac,
             seed=seed,
             bootstrap_resamples=bootstrap_resamples,
+            tune_series=ser_tu,
         )
         out["v3_multiscale_resmlp"][fk] = train_eval_b4b_resmlp_probe(
             ms_tr,
@@ -496,6 +499,7 @@ def run_section_b_b4b(
             device=device,
             seed=seed,
             bootstrap_resamples=bootstrap_resamples,
+            tune_series=ser_tu,
         )
         out["v3_causal_attentive_probe"][fk] = train_eval_b4b_attentive_probe(
             f_tr.seq_u,
@@ -516,6 +520,7 @@ def run_section_b_b4b(
             device=device,
             seed=seed,
             bootstrap_resamples=bootstrap_resamples,
+            tune_series=ser_tu,
         )
 
     del f_tr, f_tu, f_va, ms_tr, ms_tu, ms_va

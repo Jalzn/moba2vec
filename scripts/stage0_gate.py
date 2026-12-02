@@ -27,9 +27,11 @@ from moba2vec.losses import (
 from moba2vec.metrics import compute_rankme
 from moba2vec.model import MOBA2VecConfig, MOBA2VecStage1, count_parameters
 from moba2vec.schema import (
+    B1_MASKED_EDGE_CL_INDICES,
     B1_MASKED_GLOBAL_INDICES,
     B1_MASKED_HERO_INDICES,
-    apply_event_tag_mask,
+    MAP_INDEX,
+    apply_event_tag_mask_window,
     apply_t_swap_window,
 )
 from moba2vec.splits import verify_splits_manifest
@@ -64,10 +66,18 @@ def run_cpu_gate(
     coords_in_bounds = bool(
         np.all(win.hero_x[:, :, 0:2] >= -1.001) and np.all(win.hero_x[:, :, 0:2] <= 1.001)
     )
-    mh, _, mg = apply_event_tag_mask(win.hero_x, win.map_x, win.global_x)
+    mh, mm, mmk, me, mg = apply_event_tag_mask_window(
+        win.hero_x, win.map_x, win.map_mask, win.edges_cl, win.global_x
+    )
+    bldg_or_rosh = (win.map_x[:, :, MAP_INDEX["is_building"]] > 0.5) | (
+        win.map_x[:, :, MAP_INDEX["is_roshan"]] > 0.5
+    )
     mask_zero_ok = bool(
         np.all(mh[:, :, list(B1_MASKED_HERO_INDICES)] == 0.0)
         and np.all(mg[:, list(B1_MASKED_GLOBAL_INDICES)] == 0.0)
+        and np.all(me[:, :, :, list(B1_MASKED_EDGE_CL_INDICES)] == 0.0)
+        and not np.any(mmk[bldg_or_rosh])
+        and np.all(mm[bldg_or_rosh] == 0.0)
     )
 
     # 2. Exact S_5 x S_5 invariance & T_180 equivariance

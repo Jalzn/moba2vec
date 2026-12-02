@@ -10,29 +10,120 @@ import torch.nn as nn
 
 from moba2vec.losses import sample_contiguous_block_mask
 from moba2vec.model import RoPETransformerBlock
-from moba2vec.schema import EDGE_CL_DIM, GLOBAL_DIM, HERO_DIM, MAP_TOKEN_DIM, NUM_HEROES
+from moba2vec.schema import (
+    EDGE_CL_DIM,
+    GLOBAL_DIM,
+    HERO_DIM,
+    MAP_TOKEN_DIM,
+    NUM_HEROES,
+    SCHEMA_VERSION_V1,
+    SCHEMA_VERSION_V2,
+    get_schema_dims,
+    infer_schema_version,
+)
 
 FLAT_INPUT_DIM: int = NUM_HEROES * HERO_DIM + GLOBAL_DIM + MAP_TOKEN_DIM
 FLAT_EDGE_DIM: int = NUM_HEROES * NUM_HEROES * EDGE_CL_DIM
 
 
+def permute_team_slots_batch(
+    hero_x: torch.Tensor,
+    edges_cl: torch.Tensor,
+    *,
+    generator: torch.Generator | None = None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Independently permute Radiant (0..4) & Dire (5..9) slots per window and conjugate edges."""
+    bsz, win_s, n_heroes, h_dim = hero_x.shape
+    if n_heroes != NUM_HEROES:
+        raise ValueError(f"Expected {NUM_HEROES} hero slots, got {n_heroes}")
+    device = hero_x.device
+    gen_dev = generator.device if generator is not None else device
+    rad_keys = torch.rand((bsz, 5), generator=generator, device=gen_dev).to(device)
+    dir_keys = torch.rand((bsz, 5), generator=generator, device=gen_dev).to(device)
+    rad_perm = torch.argsort(rad_keys, dim=-1)  # (B, 5) in 0..4
+    dir_perm = torch.argsort(dir_keys, dim=-1) + 5  # (B, 5) in 5..9
+    perm = torch.cat([rad_perm, dir_perm], dim=-1)  # (B, 10)
+
+    perm_h = perm[:, None, :, None].expand(bsz, win_s, NUM_HEROES, h_dim)
+    hero_perm = torch.gather(hero_x, dim=2, index=perm_h)
+
+    e_dim = int(edges_cl.shape[-1])
+    perm_src = perm[:, None, :, None, None].expand(bsz, win_s, NUM_HEROES, NUM_HEROES, e_dim)
+    edges_tmp = torch.gather(edges_cl, dim=2, index=perm_src)
+    perm_dst = perm[:, None, None, :, None].expand(bsz, win_s, NUM_HEROES, NUM_HEROES, e_dim)
+    edges_perm = torch.gather(edges_tmp, dim=3, index=perm_dst)
+    return hero_perm, edges_perm
+
+
 @dataclass(frozen=True)
 class FlatSTMAEConfig:
-    """Hyperparameters for Flat Non-Hierarchical ST-MAE (~19M params in Base)."""
+    """Hyperparameters for Flat Non-Hierarchical ST-MAE (supports Schema v1 and v2)."""
 
     d_model: int = 512
     num_layers: int = 6
     num_heads: int = 8
     dropout: float = 0.0
     include_edges_cl: bool = False
+    hero_dim: int = HERO_DIM
+    map_dim: int = MAP_TOKEN_DIM
+    global_dim: int = GLOBAL_DIM
+    permute_slots_train: bool = False
+
+    @property
+    def schema_version(self) -> int:
+        return infer_schema_version(self.hero_dim, self.map_dim, self.global_dim)
 
     @property
     def input_dim(self) -> int:
-        return FLAT_INPUT_DIM + (FLAT_EDGE_DIM if self.include_edges_cl else 0)
+        base = NUM_HEROES * self.hero_dim + self.global_dim + self.map_dim
+        return base + (FLAT_EDGE_DIM if self.include_edges_cl else 0)
 
     @classmethod
-    def tiny(cls) -> FlatSTMAEConfig:
-        return cls(d_model=64, num_layers=2, num_heads=4, dropout=0.0)
+    def for_schema(
+        cls,
+        schema_version: int = SCHEMA_VERSION_V2,
+        *,
+        d_model: int = 512,
+        num_layers: int = 6,
+        num_heads: int = 8,
+        dropout: float = 0.0,
+        include_edges_cl: bool = True,
+        permute_slots_train: bool = False,
+    ) -> FlatSTMAEConfig:
+        """Build Base FlatSTMAEConfig sized to Schema v1 or Schema v2."""
+        h_dim, m_dim, g_dim, _ = get_schema_dims(schema_version)
+        return cls(
+            d_model=d_model,
+            num_layers=num_layers,
+            num_heads=num_heads,
+            dropout=dropout,
+            include_edges_cl=include_edges_cl,
+            hero_dim=h_dim,
+            map_dim=m_dim,
+            global_dim=g_dim,
+            permute_slots_train=permute_slots_train,
+        )
+
+    @classmethod
+    def tiny(
+        cls,
+        *,
+        schema_version: int = SCHEMA_VERSION_V1,
+        include_edges_cl: bool = False,
+        permute_slots_train: bool = False,
+    ) -> FlatSTMAEConfig:
+        h_dim, m_dim, g_dim, _ = get_schema_dims(schema_version)
+        return cls(
+            d_model=64,
+            num_layers=2,
+            num_heads=4,
+            dropout=0.0,
+            include_edges_cl=include_edges_cl,
+            hero_dim=h_dim,
+            map_dim=m_dim,
+            global_dim=g_dim,
+            permute_slots_train=permute_slots_train,
+        )
 
 
 @final
@@ -69,14 +160,14 @@ class FlatSTMAE(nn.Module):
         global_x: torch.Tensor,
         edges_cl: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        """Flatten (B, W, 10, 64) + mean map (B, W, 12) + global (B, W, 24) [+ edges (400)]."""
-        bsz, win_s = hero_x.shape[0], hero_x.shape[1]
-        h_flat = hero_x.reshape(bsz, win_s, NUM_HEROES * HERO_DIM)
+        """Flatten (B, W, 10, H) + mean map (B, W, M) + global (B, W, G) [+ edges (400)]."""
+        bsz, win_s, n_heroes, h_dim = hero_x.shape
+        h_flat = hero_x.reshape(bsz, win_s, n_heroes * h_dim)
         m_w = map_mask.to(map_x.dtype).unsqueeze(-1)
         m_mean = (map_x * m_w).sum(dim=2) / m_w.sum(dim=2).clamp(min=1.0)
         parts = [h_flat, m_mean, global_x]
         if edges_cl is not None:
-            parts.append(edges_cl.reshape(bsz, win_s, FLAT_EDGE_DIM))
+            parts.append(edges_cl.reshape(bsz, win_s, n_heroes * n_heroes * edges_cl.shape[-1]))
         return torch.cat(parts, dim=-1)
 
     def encode_sequence(
@@ -122,8 +213,12 @@ class FlatSTMAE(nn.Module):
         mask_ratio: float = 0.45,
         suffix_prob: float = 0.30,
         causal_prob: float = 0.0,
+        permute_slots: bool | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Return (mse_loss_on_masked_frames, pooled_embedding_for_diagnostics)."""
+        do_perm = self.cfg.permute_slots_train if permute_slots is None else bool(permute_slots)
+        if self.training and do_perm:
+            hero_x, edges_cl = permute_team_slots_batch(hero_x, edges_cl)
         e_arg = edges_cl if self.cfg.include_edges_cl else None
         flat = self.flatten_frame_inputs(hero_x, map_x, map_mask, global_x, e_arg)
         bsz, win_s, _ = flat.shape

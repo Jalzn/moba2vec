@@ -20,13 +20,15 @@ def series_subsample_mask(
     series_ids: Sequence[str],
     fraction: float,
     seed: int,
+    *,
+    min_series: int = 2,
 ) -> NDArray[np.bool_]:
     """Return boolean mask subsampling at the series_group_id level."""
     n = len(series_ids)
     if fraction >= 0.999:
         return np.ones(n, dtype=np.bool_)
     unique_series = sorted(set(series_ids))
-    n_keep = max(2, int(round(len(unique_series) * fraction)))
+    n_keep = max(int(min_series), int(round(len(unique_series) * fraction)))
     n_keep = min(len(unique_series), n_keep)
     rng = np.random.default_rng(seed)
     chosen = set(rng.choice(unique_series, size=n_keep, replace=False).tolist())
@@ -46,6 +48,7 @@ def fit_eval_binary_linear_probe(
     label_fraction: float = 1.0,
     seed: int = 0,
     bootstrap_resamples: int = 2000,
+    tune_series: Sequence[str] | None = None,
 ) -> dict[str, object]:
     """Fit L2 logistic regression tuning C on val and evaluate with series-level CI."""
     mask = series_subsample_mask(train_series, label_fraction, seed)
@@ -54,9 +57,18 @@ def fit_eval_binary_linear_probe(
     if np.unique(y_tr).size < 2:
         return {"skipped_single_class": True, "label_fraction": label_fraction}
 
+    if tune_series is not None and label_fraction < 0.999:
+        tu_min = 2 if len(set(tune_series)) >= 2 else 1
+        va_mask = series_subsample_mask(tune_series, label_fraction, seed + 1009, min_series=tu_min)
+        x_va = np.asarray(x_val, dtype=np.float64)[va_mask]
+        y_va = np.asarray(y_val, dtype=np.int64)[va_mask]
+    else:
+        x_va = np.asarray(x_val, dtype=np.float64)
+        y_va = np.asarray(y_val, dtype=np.int64)
+
     scaler = StandardScaler()
     x_tr_s = scaler.fit_transform(x_tr)
-    x_va_s = scaler.transform(np.asarray(x_val, dtype=np.float64))
+    x_va_s = scaler.transform(x_va)
     x_ev_s = scaler.transform(np.asarray(x_eval, dtype=np.float64))
 
     best_c = L2_C_GRID[0]
@@ -66,7 +78,7 @@ def fit_eval_binary_linear_probe(
         clf = LogisticRegression(C=c_val, max_iter=500, random_state=seed)
         clf.fit(x_tr_s, y_tr)
         va_prob = np.asarray(clf.predict_proba(x_va_s)[:, 1], dtype=np.float64)
-        va_nll = binary_prob_metrics(y_val, va_prob)["log_loss"]
+        va_nll = binary_prob_metrics(y_va, va_prob)["log_loss"]
         if va_nll < best_val_nll:
             best_val_nll = va_nll
             best_c = c_val
@@ -84,6 +96,7 @@ def fit_eval_binary_linear_probe(
         "label_fraction": label_fraction,
         "best_c": best_c,
         "n_train": int(x_tr.shape[0]),
+        "n_tune": int(x_va.shape[0]),
         "n_eval": int(y_eval.size),
         **metrics,
         "brier_ci95": [brier_ci.ci_low, brier_ci.ci_high],
@@ -106,8 +119,10 @@ def fit_eval_b4b_vaep_probe(
     label_fraction: float = 1.0,
     seed: int = 0,
     bootstrap_resamples: int = 2000,
+    tune_series: Sequence[str] | None = None,
 ) -> dict[str, object]:
     """Evaluate Benchmark 4b: 8-label short-horizon objective AUPRC + Delta-NW Ridge RMSE/R2."""
+    reg_mask = series_subsample_mask(train_series, label_fraction, seed)
     per_obj: dict[str, dict[str, object]] = {}
     auprcs: list[float] = []
     for i, name in enumerate(B4B_OBJECTIVE_NAMES):
@@ -123,19 +138,49 @@ def fit_eval_b4b_vaep_probe(
             label_fraction=label_fraction,
             seed=seed,
             bootstrap_resamples=bootstrap_resamples,
+            tune_series=tune_series,
         )
+        if res.get("skipped_single_class"):
+            y_ev_col = np.asarray(y_obj_eval[:, i], dtype=np.int64)
+            base_rate = float(np.mean(np.asarray(y_obj_train[reg_mask, i], dtype=np.float64)))
+            const_probs = np.full(y_ev_col.shape, base_rate, dtype=np.float64)
+            const_metrics = binary_prob_metrics(y_ev_col, const_probs)
+            brier_vec = ((const_probs - y_ev_col.astype(np.float64)) ** 2).tolist()
+            ci = cluster_bootstrap_ci(
+                brier_vec,
+                eval_series,
+                num_resamples=bootstrap_resamples,
+                seed=seed + 17,
+            )
+            fallback_res: dict[str, object] = {
+                "label_fraction": label_fraction,
+                "best_c": 0.0,
+                "constant_fallback": True,
+                "n_train": int(np.sum(reg_mask)),
+                "n_eval": int(y_ev_col.size),
+                **const_metrics,
+                "brier_ci95": [ci.ci_low, ci.ci_high],
+            }
+            res = fallback_res
         per_obj[name] = res
         ap = res.get("auprc")
         if isinstance(ap, float) and np.isfinite(ap):
             auprcs.append(ap)
 
     # Continuous Delta-NW_60s Ridge regression
-    reg_mask = series_subsample_mask(train_series, label_fraction, seed)
     x_tr = np.asarray(x_train, dtype=np.float64)[reg_mask]
     y_tr = np.asarray(y_nw_train, dtype=np.float64)[reg_mask]
+    if tune_series is not None and label_fraction < 0.999:
+        tu_min = 2 if len(set(tune_series)) >= 2 else 1
+        va_mask = series_subsample_mask(tune_series, label_fraction, seed + 1009, min_series=tu_min)
+        x_va = np.asarray(x_val, dtype=np.float64)[va_mask]
+        y_va = np.asarray(y_nw_val, dtype=np.float64)[va_mask]
+    else:
+        x_va = np.asarray(x_val, dtype=np.float64)
+        y_va = np.asarray(y_nw_val, dtype=np.float64)
     scaler = StandardScaler()
     x_tr_s = scaler.fit_transform(x_tr)
-    x_va_s = scaler.transform(np.asarray(x_val, dtype=np.float64))
+    x_va_s = scaler.transform(x_va)
     x_ev_s = scaler.transform(np.asarray(x_eval, dtype=np.float64))
 
     best_alpha = RIDGE_ALPHA_GRID[0]
@@ -145,7 +190,7 @@ def fit_eval_b4b_vaep_probe(
         reg = Ridge(alpha=alpha)
         reg.fit(x_tr_s, y_tr)
         va_pred = np.asarray(reg.predict(x_va_s), dtype=np.float64)
-        mse = float(np.mean((va_pred - np.asarray(y_nw_val, dtype=np.float64)) ** 2))
+        mse = float(np.mean((va_pred - y_va) ** 2))
         if mse < best_mse:
             best_mse = mse
             best_alpha = alpha
@@ -164,6 +209,7 @@ def fit_eval_b4b_vaep_probe(
 
     return {
         "label_fraction": label_fraction,
+        "n_tune": int(x_va.shape[0]),
         "macro_objective_auprc": float(np.mean(auprcs)) if auprcs else float("nan"),
         "per_objective": per_obj,
         "delta_nw_best_alpha": best_alpha,

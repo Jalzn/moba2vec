@@ -13,7 +13,9 @@ from moba2vec.schema import (
     COORD_SCALE_V2,
     DEFAULT_STRIDE_S,
     DEFAULT_WINDOW_S,
+    GLOBAL_DIM_V2,
     GLOBAL_INDEX,
+    GLOBAL_INDEX_V2,
     HERO_DIM_V2,
     HERO_INDEX,
     MAP_INDEX,
@@ -93,7 +95,7 @@ class B4BVaepSample:
 
 @dataclass(frozen=True)
 class B4CTeamfightSample:
-    """Causal sample for Benchmark 4c (Early Teamfight Outcome at t_start + k)."""
+    """Causal sample for Benchmark 4c (Early Teamfight Outcome at t_onset - 1 + k)."""
 
     match_id: int
     series_group_id: str
@@ -101,6 +103,7 @@ class B4CTeamfightSample:
     query_frame: int
     k_seconds: int
     radiant_won_fight: int
+    onset_frame: int = -1
 
 
 def _classify_window_archetype(
@@ -301,8 +304,29 @@ def extract_b4b_vaep_samples(
     if end_f <= start_f:
         return []
 
+    is_v2 = int(global_x.shape[-1]) == GLOBAL_DIM_V2
     tw_diff = global_x[:, GLOBAL_INDEX["diff_towers_alive"]].astype(np.float32, copy=False)
     rx_diff = global_x[:, GLOBAL_INDEX["diff_barracks_alive"]].astype(np.float32, copy=False)
+    rad_tw = (
+        global_x[:, GLOBAL_INDEX_V2["rad_towers_alive_norm"]].astype(np.float32, copy=False)
+        if is_v2
+        else None
+    )
+    dir_tw = (
+        global_x[:, GLOBAL_INDEX_V2["dir_towers_alive_norm"]].astype(np.float32, copy=False)
+        if is_v2
+        else None
+    )
+    rad_rx = (
+        global_x[:, GLOBAL_INDEX_V2["rad_rax_alive_norm"]].astype(np.float32, copy=False)
+        if is_v2
+        else None
+    )
+    dir_rx = (
+        global_x[:, GLOBAL_INDEX_V2["dir_rax_alive_norm"]].astype(np.float32, copy=False)
+        if is_v2
+        else None
+    )
     rosh_alive = global_x[:, GLOBAL_INDEX["roshan_alive"]].astype(np.float32, copy=False)
     aegis_side = global_x[:, GLOBAL_INDEX["aegis_side"]].astype(np.float32, copy=False)
     nw_diff = global_x[:, GLOBAL_INDEX["diff_net_worth"]].astype(np.float32, copy=False)
@@ -312,17 +336,24 @@ def extract_b4b_vaep_samples(
     samples: list[B4BVaepSample] = []
     for q_f in range(start_f, end_f, step_s):
         fut_f = q_f + horizon_s
-        # Tower gain: Radiant gains a tower when diff_towers_alive increases (Dire loses a tower)
-        d_tw = float(tw_diff[fut_f] - tw_diff[q_f])
-        d_rx = float(rx_diff[fut_f] - rx_diff[q_f])
-        r_tw = 1 if d_tw > 0.05 else 0
-        d_tw_g = 1 if d_tw < -0.05 else 0
-        r_rx = 1 if d_rx > 0.10 else 0
-        d_rx_g = 1 if d_rx < -0.10 else 0
+        if rad_tw is not None and dir_tw is not None and rad_rx is not None and dir_rx is not None:
+            # Schema v2: per-team structure loss prevents simultaneous trades canceling to (0, 0).
+            r_tw = 1 if float(dir_tw[fut_f]) < float(dir_tw[q_f]) - 0.05 else 0
+            d_tw_g = 1 if float(rad_tw[fut_f]) < float(rad_tw[q_f]) - 0.05 else 0
+            r_rx = 1 if float(dir_rx[fut_f]) < float(dir_rx[q_f]) - 0.10 else 0
+            d_rx_g = 1 if float(rad_rx[fut_f]) < float(rad_rx[q_f]) - 0.10 else 0
+        else:
+            # Schema v1 fallback: Radiant gains a tower when diff_towers_alive increases.
+            d_tw = float(tw_diff[fut_f] - tw_diff[q_f])
+            d_rx = float(rx_diff[fut_f] - rx_diff[q_f])
+            r_tw = 1 if d_tw > 0.05 else 0
+            d_tw_g = 1 if d_tw < -0.05 else 0
+            r_rx = 1 if d_rx > 0.10 else 0
+            d_rx_g = 1 if d_rx < -0.10 else 0
 
-        # Roshan kill attributed via aegis_side in (q_f, fut_f]
+        # Roshan kill: strict alive->dead (1 -> 0) consecutive-frame transition in (q_f, fut_f].
         rosh_fell = bool(
-            np.any(rosh_alive[q_f:fut_f] > 0.5) and np.any(rosh_alive[q_f + 1 : fut_f + 1] < 0.5)
+            np.any((rosh_alive[q_f:fut_f] > 0.5) & (rosh_alive[q_f + 1 : fut_f + 1] < 0.5))
         )
         r_rosh = 1 if (rosh_fell and bool(np.any(aegis_side[q_f + 1 : fut_f + 1] < -0.5))) else 0
         d_rosh = 1 if (rosh_fell and bool(np.any(aegis_side[q_f + 1 : fut_f + 1] > 0.5))) else 0
@@ -354,32 +385,61 @@ def extract_b4c_teamfight_samples(
     fight_span_s: int = 25,
     min_gap_s: int = 30,
 ) -> list[B4CTeamfightSample]:
-    """Detect teamfight onsets and build causal samples at t_start + k (k in {0, 3, 5}s)."""
+    """Detect true teamfight onsets and build strictly causal samples at (f_onset - 1) + k.
+
+    Anchoring ``f_onset`` to the first active combat frame (with quiet pre-onset context and
+    sustained immediate engagement) ensures:
+      - Fight outcomes are labeled over ``[f_onset, f_onset + fight_span_s)``.
+      - ``k = 0s`` ends at ``query_frame = f_onset - 1`` (strictly pre-damage, zero overlap).
+      - ``k = 3s`` and ``k = 5s`` end at ``f_onset + 2`` and ``f_onset + 4`` (exact 3s / 5s).
+    """
     num_frames = int(hero_x.shape[0])
-    dmg = (
-        hero_x[:, :, HERO_INDEX["cl_dmg_dealt_heroes"]].astype(np.float32)
-        + hero_x[:, :, HERO_INDEX["cl_dmg_taken_heroes"]].astype(np.float32)
-    ) > 0.0
+    dmg_dealt = hero_x[:, :, HERO_INDEX["cl_dmg_dealt_heroes"]].astype(np.float32, copy=False)
+    dmg_taken = hero_x[:, :, HERO_INDEX["cl_dmg_taken_heroes"]].astype(np.float32, copy=False)
+    dmg_pair = dmg_dealt + dmg_taken
+    dmg = dmg_pair > 0.0
+    hero_dmg_total = np.sum(dmg_pair, axis=1)
     deaths_r = np.sum(hero_x[:, :5, HERO_INDEX["cl_deaths_1s"]].astype(np.float32), axis=1)
     deaths_d = np.sum(hero_x[:, 5:, HERO_INDEX["cl_deaths_1s"]].astype(np.float32), axis=1)
+    deaths_total = deaths_r + deaths_d
+    combat_active = (hero_dmg_total > 0.0) | (deaths_total > 0.0)
     nw_diff = global_x[:, GLOBAL_INDEX["diff_net_worth"]].astype(np.float32, copy=False)
 
     samples: list[B4CTeamfightSample] = []
     fight_id = 0
-    f = max(window_s - 1, PREHORN_SECONDS + 30)
-    limit = num_frames - fight_span_s - max(B4C_EARLY_K_SECONDS) - 1
+    # Require f_onset >= window_s so k=0s query_frame = f_onset - 1 >= window_s - 1.
+    min_start_frame = max(window_s, PREHORN_SECONDS + 30)
+    f = min_start_frame
+    limit = num_frames - max(fight_span_s, max(B4C_EARLY_K_SECONDS))
 
     while f < limit:
+        # True fight onset: active combat at f, strictly quiet pre-onset [f-3, f), and sustained
+        # multi-hero engagement in [f, f+5) so a 1v1 lane poke 15-20s earlier cannot trigger.
+        if not bool(combat_active[f]):
+            f += 1
+            continue
+        if int(np.sum(combat_active[max(0, f - 3) : f])) > 0:
+            f += 1
+            continue
+        early_end = min(num_frames, f + 5)
+        early_heroes = int(np.sum(np.any(dmg[f:early_end], axis=0)))
+        if not (
+            (early_heroes >= 3 and int(np.sum(combat_active[f:early_end])) >= 2)
+            or float(np.sum(deaths_total[f:early_end])) >= 1.0
+        ):
+            f += 1
+            continue
+
         span_end = f + fight_span_s
         heroes_involved = int(np.sum(np.any(dmg[f:span_end], axis=0)))
         kills_r = float(np.sum(deaths_d[f:span_end]))
         kills_d = float(np.sum(deaths_r[f:span_end]))
         if heroes_involved >= 5 and (kills_r + kills_d) >= 2.0:
-            # Winner determined by kill differential (tie-broken by NW swing during fight)
-            dnw = float(nw_diff[span_end] - nw_diff[f])
+            # Winner determined by kill differential (tie-broken by NW swing over [f, span_end)).
+            dnw = float(nw_diff[span_end - 1] - nw_diff[f - 1])
             r_won = 1 if (kills_r > kills_d or (kills_r == kills_d and dnw >= 0.0)) else 0
             for k in B4C_EARLY_K_SECONDS:
-                q_f = f + k
+                q_f = (f - 1) + k
                 if q_f >= window_s - 1 and q_f < num_frames:
                     samples.append(
                         B4CTeamfightSample(
@@ -389,6 +449,7 @@ def extract_b4c_teamfight_samples(
                             query_frame=q_f,
                             k_seconds=k,
                             radiant_won_fight=r_won,
+                            onset_frame=f,
                         )
                     )
             fight_id += 1

@@ -22,6 +22,9 @@ build/
 *.zip
 storage/
 
+# Local interactive Portuguese research companion (kept outside Git)
+web/
+
 # OS / editor
 .DS_Store
 *.swp

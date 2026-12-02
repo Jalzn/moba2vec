@@ -82,7 +82,7 @@ HERO_CHANNELS: tuple[str, ...] = (
     "asinh_smokes_used",  # 32  [B1 Event-Tag-Masked]
     "asinh_commands_15s",  # 33
     "asinh_hero_dmg_cum",  # 34
-    "asinh_tower_dmg_cum",  # 35
+    "asinh_tower_dmg_cum",  # 35  [B1 Event-Tag-Masked]
     "asinh_heal_and_stuns_cum",  # 36
     # Real CC & modifier intervals in second t (11: 37..47)
     "cc_stun",  # 37
@@ -106,7 +106,7 @@ HERO_CHANNELS: tuple[str, ...] = (
     "cl_deaths_1s",  # 54
     "cl_assists_1s",  # 55
     "cl_ability_casts_1s",  # 56
-    "cl_item_uses_1s",  # 57
+    "cl_item_uses_1s",  # 57  [B1 Event-Tag-Masked]
     "cl_purchase_value_1s",  # 58
     "ping_nearby_1s",  # 59
     # Honest partial-visibility proxies (4: 60..63)
@@ -159,7 +159,7 @@ MAP_INDEX: dict[str, int] = {name: i for i, name in enumerate(MAP_CHANNELS)}
 # ---------------------------------------------------------------------------
 EDGE_CL_CHANNELS: tuple[str, ...] = (
     "dmg_i_to_j",  # 0
-    "heal_or_buff_i_to_j",  # 1
+    "heal_or_buff_i_to_j",  # 1  [B1 Event-Tag-Masked]
     "cc_i_to_j",  # 2
     "kill_or_assist_i_to_j",  # 3
 )
@@ -233,10 +233,13 @@ B1_MASKED_HERO_INDICES: tuple[int, ...] = tuple(
     for name in (
         "has_aegis",
         "asinh_smokes_used",
+        "asinh_tower_dmg_cum",
         "buff_smoke",
         "cl_dmg_dealt_buildings",
+        "cl_item_uses_1s",
     )
 )
+B1_MASKED_EDGE_CL_INDICES: tuple[int, ...] = (EDGE_CL_CHANNELS.index("heal_or_buff_i_to_j"),)
 B1_MASKED_GLOBAL_INDICES: tuple[int, ...] = tuple(
     GLOBAL_INDEX[name]
     for name in (
@@ -373,7 +376,6 @@ GLOBAL_EVENT_TAG_MASK_INDICES_V2: tuple[int, ...] = B1_MASKED_GLOBAL_INDICES + (
     GLOBAL_INDEX_V2["roshan_respawn_window"],
     GLOBAL_INDEX_V2["time_since_roshan_death_norm"],
 )
-MAP_EVENT_TAG_MASK_INDICES_V2: tuple[int, ...] = (MAP_INDEX_V2["hp_or_density"],)
 
 B1_MASKED_HERO_INDICES_V2: tuple[int, ...] = HERO_EVENT_TAG_MASK_INDICES_V2
 B1_MASKED_GLOBAL_INDICES_V2: tuple[int, ...] = GLOBAL_EVENT_TAG_MASK_INDICES_V2
@@ -490,10 +492,10 @@ def apply_t_swap_window(
     swap_order = np.array([5, 6, 7, 8, 9, 0, 1, 2, 3, 4], dtype=np.int64)
 
     out_hero = hero_x[:, swap_order, :].copy()
-    out_hero[:, :, list(hero_flip)] *= -1.0
+    out_hero[:, :, list(hero_flip)] = (out_hero[:, :, list(hero_flip)] * -1.0) + 0.0
 
     out_map = map_x.copy()
-    out_map[:, :, list(map_flip)] *= -1.0
+    out_map[:, :, list(map_flip)] = (out_map[:, :, list(map_flip)] * -1.0) + 0.0
     # Under T_180, top<->bot lanes swap: exchange wave_top (7/11) <-> wave_bot (9/11)
     # using same-binade delta so T_swap(T_swap(X)) == X is bit-for-bit exact in fp16/fp32/fp64.
     tid_col = MAP_INDEX["type_id_norm"]
@@ -514,7 +516,7 @@ def apply_t_swap_window(
     out_edges = edges_cl[:, swap_order, :, :][:, :, swap_order, :].copy()
 
     out_global = global_x.copy()
-    out_global[:, list(glob_flip)] *= -1.0
+    out_global[:, list(glob_flip)] = (out_global[:, list(glob_flip)] * -1.0) + 0.0
     for idx_r, idx_d in glob_pairs:
         tmp = out_global[:, idx_r].copy()
         out_global[:, idx_r] = out_global[:, idx_d]
@@ -523,14 +525,30 @@ def apply_t_swap_window(
     return out_hero, out_map, out_edges, out_global
 
 
-def apply_event_tag_mask(
-    hero_x: NDArray[np.floating],
-    map_x: NDArray[np.floating],
-    global_x: NDArray[np.floating],
-) -> tuple[NDArray[np.floating], NDArray[np.floating], NDArray[np.floating]]:
-    """Zero out explicit event-tag channels for Benchmark 1 Event-Tag-Masked mode.
+def apply_event_tag_mask_window[FloatT: np.floating](
+    hero_x: NDArray[FloatT],
+    map_x: NDArray[FloatT],
+    map_mask: NDArray[np.bool_] | NDArray[np.integer],
+    edges_cl: NDArray[FloatT],
+    global_x: NDArray[FloatT],
+) -> tuple[
+    NDArray[FloatT],
+    NDArray[FloatT],
+    NDArray[np.bool_],
+    NDArray[FloatT],
+    NDArray[FloatT],
+]:
+    """Zero out all explicit event-tag channels and strip Roshan/building map tokens.
 
-    Supports both Schema v1 (64/12/24) and Schema v2 (80/16/32) seamlessly.
+    Eliminates every Benchmark 1 Event-Tag-Masked circularity leak across both Schema v1
+    (64/12/24) and Schema v2 (80/16/32):
+      - Masked hero channels (aegis, smokes, cumulative/1s building dmg, item uses, Roshan dmg).
+      - Masked global channels (Roshan/aegis state, glyph/smoke flags, tower/rax counts).
+      - Roshan & building map tokens removed from both ``map_mask`` and ``map_x`` so token
+        disappearance on Roshan/tower death cannot leak through entity presence indicators.
+      - Combat-log ``heal_or_buff_i_to_j`` edges zeroed so smoke ally-buff edges cannot leak.
+
+    Commutes cleanly with :func:`apply_t_swap_window` and keeps all masked entries at ``+0.0``.
     """
     schema_ver = infer_schema_version(
         int(hero_x.shape[-1]), int(map_x.shape[-1]), int(global_x.shape[-1])
@@ -545,24 +563,42 @@ def apply_event_tag_mask(
         if schema_ver == SCHEMA_VERSION_V2
         else B1_MASKED_GLOBAL_INDICES
     )
-    map_mask_cols = (
-        MAP_EVENT_TAG_MASK_INDICES_V2
-        if schema_ver == SCHEMA_VERSION_V2
-        else (MAP_INDEX["hp_or_density"],)
-    )
 
     out_hero = hero_x.copy()
     out_hero[:, :, list(hero_mask_cols)] = 0.0
 
     out_map = map_x.copy()
-    # Zero HP channel on Roshan and building tokens so death/damage events cannot leak.
+    out_map_mask = np.asarray(map_mask, dtype=np.bool_).copy()
     is_bldg = out_map[:, :, MAP_INDEX["is_building"]] > 0.5
     is_rosh = out_map[:, :, MAP_INDEX["is_roshan"]] > 0.5
     bldg_or_rosh = is_bldg | is_rosh
-    for col in map_mask_cols:
-        out_map[:, :, col] = np.where(bldg_or_rosh, 0.0, out_map[:, :, col])
+    out_map_mask[bldg_or_rosh] = False
+    out_map[bldg_or_rosh, :] = 0.0
+
+    out_edges = edges_cl.copy()
+    out_edges[:, :, :, list(B1_MASKED_EDGE_CL_INDICES)] = 0.0
 
     out_global = global_x.copy()
     out_global[:, list(glob_mask_cols)] = 0.0
 
+    return out_hero, out_map, out_map_mask, out_edges, out_global
+
+
+def apply_event_tag_mask[FloatT: np.floating](
+    hero_x: NDArray[FloatT],
+    map_x: NDArray[FloatT],
+    global_x: NDArray[FloatT],
+) -> tuple[NDArray[FloatT], NDArray[FloatT], NDArray[FloatT]]:
+    """Zero out explicit event-tag channels for Benchmark 1 Event-Tag-Masked mode.
+
+    Prefer :func:`apply_event_tag_mask_window` whenever ``map_mask`` and ``edges_cl`` are
+    available so Roshan/building presence and smoke-buff edge leaks are also closed.
+    """
+    n_t = int(hero_x.shape[0])
+    n_map = int(map_x.shape[1])
+    dummy_mask = np.ones((n_t, n_map), dtype=np.bool_)
+    dummy_edges = np.zeros((n_t, NUM_HEROES, NUM_HEROES, EDGE_CL_DIM), dtype=hero_x.dtype)
+    out_hero, out_map, _, _, out_global = apply_event_tag_mask_window(
+        hero_x, map_x, dummy_mask, dummy_edges, global_x
+    )
     return out_hero, out_map, out_global

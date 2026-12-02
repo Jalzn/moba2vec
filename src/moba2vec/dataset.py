@@ -34,7 +34,7 @@ from moba2vec.schema import (
     PREHORN_SECONDS,
     SCHEMA_VERSION_V1,
     SCHEMA_VERSION_V2,
-    apply_event_tag_mask,
+    apply_event_tag_mask_window,
     apply_t_swap_window,
     get_schema_dims,
     infer_schema_version,
@@ -242,7 +242,7 @@ def apply_ablation_and_masks(
         glob[:, list(nw_g)] = 0.0
 
     if event_tag_masked:
-        hero, m_x, glob = apply_event_tag_mask(hero, m_x, glob)
+        hero, m_x, m_mask, edges, glob = apply_event_tag_mask_window(hero, m_x, m_mask, edges, glob)
 
     return WindowArrays(
         hero_x=hero,
@@ -445,6 +445,11 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
         self.drop_networth = drop_networth
         self.temporal_step_s = temporal_step_s
         self.base_seed = seed
+        self.epoch: int = 0
+
+    def set_epoch(self, epoch: int) -> None:
+        """Set epoch counter for deterministic, non-repeating sampling across workers."""
+        self.epoch = int(epoch)
 
     def __len__(self) -> int:
         return len(self.match_ids)
@@ -457,7 +462,7 @@ class SSLSegmentDataset(Dataset[dict[str, object]]):
         lo = min(PREHORN_SECONDS, max(0, n_frames - self.window_s))
         hi = max(lo + 1, n_frames - self.window_s)
 
-        rng = np.random.default_rng()
+        rng = np.random.default_rng(self.base_seed + self.epoch * 1_000_003 + idx * 1_009)
         starts = np.linspace(lo, hi - 1, num=self.segments_per_match, dtype=np.int64)
         # Add random offset within each stratum so epochs cover different moments
         span = max(1, (hi - lo) // max(1, self.segments_per_match))

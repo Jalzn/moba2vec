@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import torch
 from numpy.typing import NDArray
+from scipy.stats import rankdata
 from sklearn.metrics import average_precision_score, log_loss, roc_auc_score
 
 
@@ -20,6 +21,19 @@ class BootstrapCI:
     mean: float
     ci_low: float
     ci_high: float
+    n_series: int
+
+
+@dataclass(frozen=True)
+class PairedSeriesTestResult:
+    """Result of a paired series-level permutation test with cluster-bootstrap 95% CI."""
+
+    mean_baseline: float
+    mean_candidate: float
+    delta: float
+    ci_low: float
+    ci_high: float
+    p_value: float
     n_series: int
 
 
@@ -94,7 +108,8 @@ def binary_prob_metrics(
     y_prob: NDArray[np.float64],
 ) -> dict[str, float]:
     """Compute Log-Loss, Brier, AUROC, AUPRC, Macro-F1, and ECE for binary predictions."""
-    probs = np.clip(y_prob.astype(np.float64), 1e-6, 1.0 - 1e-6)
+    raw_probs = y_prob.astype(np.float64)
+    probs = np.clip(raw_probs, 1e-6, 1.0 - 1e-6)
     yt = y_true.astype(np.int64)
     brier = float(np.mean((probs - yt) ** 2))
     nll = float(log_loss(yt, probs, labels=[0, 1]))
@@ -110,8 +125,8 @@ def binary_prob_metrics(
     macro_f1 = 0.5 * (f1s[0] + f1s[1])
 
     has_both = int(np.unique(yt).size) == 2
-    auroc = float(roc_auc_score(yt, probs)) if has_both else float("nan")
-    auprc = float(average_precision_score(yt, probs)) if has_both else float("nan")
+    auroc = float(roc_auc_score(yt, raw_probs)) if has_both else float("nan")
+    auprc = float(average_precision_score(yt, raw_probs)) if has_both else float("nan")
     return {
         "log_loss": nll,
         "brier": brier,
@@ -267,16 +282,307 @@ def paired_series_permutation_pvalue(
     return float((np.sum(null_stats >= obs) + 1.0) / (num_permutations + 1.0))
 
 
+def fast_binary_auroc(
+    y_true: NDArray[np.int64],
+    y_score: NDArray[np.float64],
+) -> float:
+    """Exact tie-aware binary AUROC via Mann-Whitney U statistic (matches sklearn)."""
+    if not bool(np.all(np.isfinite(y_score))):
+        return float("nan")
+    yt = y_true.astype(np.bool_, copy=False)
+    n_pos = int(np.sum(yt))
+    n_neg = int(yt.size) - n_pos
+    if n_pos == 0 or n_neg == 0:
+        return float("nan")
+    ranks = np.asarray(rankdata(y_score, method="average"), dtype=np.float64)
+    sum_pos_ranks = float(np.sum(ranks[yt]))
+    return (sum_pos_ranks - 0.5 * n_pos * (n_pos + 1)) / float(n_pos * n_neg)
+
+
+def fast_binary_auprc(
+    y_true: NDArray[np.int64],
+    y_score: NDArray[np.float64],
+) -> float:
+    """Exact tie-aware binary AUPRC matching sklearn.metrics.average_precision_score."""
+    if not bool(np.all(np.isfinite(y_score))):
+        return float("nan")
+    yt = (y_true > 0).astype(np.int64, copy=False)
+    n_pos = int(np.sum(yt))
+    if n_pos == 0 or n_pos == int(yt.size):
+        return float("nan")
+    order = np.argsort(-y_score, kind="quicksort")
+    sorted_scores = y_score[order]
+    sorted_y = yt[order]
+    distinct = np.flatnonzero(np.diff(sorted_scores))
+    thresh_idx = np.append(distinct, sorted_y.size - 1)
+    tps = np.cumsum(sorted_y)[thresh_idx].astype(np.float64)
+    prec = tps / (thresh_idx.astype(np.float64) + 1.0)
+    rec_diff = np.empty_like(tps, dtype=np.float64)
+    rec_diff[0] = tps[0] / float(n_pos)
+    if tps.size > 1:
+        rec_diff[1:] = np.diff(tps) / float(n_pos)
+    return float(np.sum(rec_diff * prec))
+
+
+def fast_macro_auprc(
+    y_true: NDArray[np.int64],
+    y_score: NDArray[np.float64],
+) -> float:
+    """Exact macro-averaged AUPRC across columns of a 2D multi-label target matrix."""
+    if y_true.ndim == 1:
+        return fast_binary_auprc(y_true, y_score)
+    if y_true.ndim != 2 or y_true.shape != y_score.shape:
+        raise ValueError(
+            f"Expected matching 1D or 2D arrays, got y_true={y_true.shape}, y_score={y_score.shape}"
+        )
+    if not bool(np.all(np.isfinite(y_score))):
+        return float("nan")
+    vals: list[float] = []
+    for col in range(y_true.shape[1]):
+        ap = fast_binary_auprc(y_true[:, col], y_score[:, col])
+        if np.isfinite(ap):
+            vals.append(ap)
+    return float(np.mean(vals)) if vals else float("nan")
+
+
+def paired_series_permutation_weighted(
+    baseline_means: Sequence[float] | NDArray[np.floating],
+    candidate_means: Sequence[float] | NDArray[np.floating],
+    series_weights: Sequence[float] | NDArray[np.floating],
+    *,
+    num_permutations: int = 10000,
+    num_resamples: int = 2000,
+    seed: int = 0,
+) -> PairedSeriesTestResult:
+    """Sample-weighted paired series-level permutation test and cluster-bootstrap 95% CI.
+
+    Computes the exact sample-weighted estimand
+    ``delta = sum_s w_s * (cand_s - base_s) / sum_s w_s`` (matching sample-level aggregate
+    summaries 1:1), tests ``H_0`` by flipping per-series signs ``sign_s * w_s * diff_s``, and
+    estimates the 95% CI via weighted series cluster bootstrap.
+    """
+    base = np.asarray(baseline_means, dtype=np.float64)
+    cand = np.asarray(candidate_means, dtype=np.float64)
+    w = np.asarray(series_weights, dtype=np.float64)
+    if base.ndim != 1 or cand.ndim != 1 or w.ndim != 1:
+        raise ValueError("baseline_means, candidate_means, and series_weights must be 1D")
+    n_series = int(base.size)
+    if n_series == 0 or cand.size != n_series or w.size != n_series:
+        raise ValueError("Aligned non-empty series arrays required")
+    if not (np.all(np.isfinite(base)) and np.all(np.isfinite(cand)) and np.all(np.isfinite(w))):
+        raise ValueError("All inputs to paired_series_permutation_weighted must be finite")
+    if np.any(w <= 0.0):
+        raise ValueError("All series_weights must be strictly positive")
+
+    total_w = float(np.sum(w))
+    mean_base = float(np.sum(w * base) / total_w)
+    mean_cand = float(np.sum(w * cand) / total_w)
+    diffs = cand - base
+    wd = w * diffs
+    delta = float(np.sum(wd) / total_w)
+
+    if n_series < 2:
+        return PairedSeriesTestResult(
+            mean_baseline=mean_base,
+            mean_candidate=mean_cand,
+            delta=delta,
+            ci_low=delta,
+            ci_high=delta,
+            p_value=1.0,
+            n_series=n_series,
+        )
+
+    obs = abs(delta)
+    if obs == 0.0:
+        p_val = 1.0
+    else:
+        rng_perm = np.random.default_rng(seed)
+        exceed = 0
+        tol = 1e-12 * max(1.0, obs)
+        chunk = 2048
+        done = 0
+        while done < num_permutations:
+            m = min(chunk, num_permutations - done)
+            signs = rng_perm.choice(np.array([-1.0, 1.0]), size=(m, n_series))
+            null_stats = np.abs((signs @ wd) / total_w)
+            exceed += int(np.sum(null_stats >= obs - tol))
+            done += m
+        p_val = float((exceed + 1.0) / (num_permutations + 1.0))
+
+    rng_boot = np.random.default_rng(seed)
+    idx = rng_boot.integers(0, n_series, size=(num_resamples, n_series))
+    boot_deltas = wd[idx].sum(axis=1) / w[idx].sum(axis=1)
+    lo, hi = np.percentile(boot_deltas, [2.5, 97.5]).tolist()
+
+    return PairedSeriesTestResult(
+        mean_baseline=mean_base,
+        mean_candidate=mean_cand,
+        delta=delta,
+        ci_low=float(lo),
+        ci_high=float(hi),
+        p_value=p_val,
+        n_series=n_series,
+    )
+
+
+def _marginal_rank_normalize(scores_nd: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Marginally rank-normalize each score column per draw via tie-preserving average ranks."""
+    out = np.empty_like(scores_nd, dtype=np.float64)
+    n_samples = float(scores_nd.shape[1])
+    if scores_nd.ndim == 2:
+        for d in range(scores_nd.shape[0]):
+            out[d] = (
+                np.asarray(rankdata(scores_nd[d], method="average"), dtype=np.float64) / n_samples
+            )
+    else:
+        for d in range(scores_nd.shape[0]):
+            for c in range(scores_nd.shape[2]):
+                out[d, :, c] = (
+                    np.asarray(rankdata(scores_nd[d, :, c], method="average"), dtype=np.float64)
+                    / n_samples
+                )
+    return out
+
+
+def paired_series_metric_permutation(
+    y_true: NDArray[np.int64] | NDArray[np.integer],
+    base_scores: NDArray[np.floating],
+    cand_scores: NDArray[np.floating],
+    series_ids: Sequence[str],
+    metric_fn: Callable[[NDArray[np.int64], NDArray[np.float64]], float],
+    *,
+    num_permutations: int = 2000,
+    num_resamples: int = 2000,
+    seed: int = 0,
+) -> PairedSeriesTestResult:
+    """Exact paired series-swap permutation test & cluster-bootstrap CI for arbitrary metrics.
+
+    Supports non-additive ranking metrics (AUROC, AUPRC, Macro AUPRC) on single-draw ``(N,)`` /
+    ``(N, C)`` or multi-draw ``(D, N)`` / ``(D, N, C)`` predictions. Marginally rank-normalizes
+    each score column per draw before the permutation loop to preserve observed AUROC/AUPRC
+    identically while eliminating calibration/scale mismatch inflation of null variance.
+    """
+    yt = np.asarray(y_true, dtype=np.int64)
+    bs = np.asarray(base_scores, dtype=np.float64)
+    cs = np.asarray(cand_scores, dtype=np.float64)
+    n_samples = int(yt.shape[0]) if yt.ndim >= 1 else 0
+    if (
+        n_samples == 0
+        or yt.ndim not in (1, 2)
+        or bs.shape != cs.shape
+        or len(series_ids) != n_samples
+    ):
+        raise ValueError(
+            "y_true, base_scores, cand_scores, and series_ids must be non-empty and aligned"
+        )
+
+    if bs.shape == yt.shape:
+        bs_nd = bs[None, ...]
+        cs_nd = cs[None, ...]
+    elif bs.ndim == yt.ndim + 1 and bs.shape[1:] == yt.shape and bs.shape[0] >= 1:
+        bs_nd = bs
+        cs_nd = cs
+    else:
+        raise ValueError(
+            f"Incompatible score shape {bs.shape} for y_true shape {yt.shape} "
+            "(expected y_true.shape or (D, *y_true.shape))"
+        )
+
+    n_draws = int(bs_nd.shape[0])
+
+    def _eval_draws(yt_sub: NDArray[np.int64], sc_nd: NDArray[np.float64]) -> float:
+        vals = [float(metric_fn(yt_sub, sc_nd[d])) for d in range(n_draws)]
+        if any(not np.isfinite(v) for v in vals):
+            return float("nan")
+        return float(np.mean(vals))
+
+    keys = sorted(set(series_ids))
+    n_series = len(keys)
+    key_to_idx = {k: i for i, k in enumerate(keys)}
+    inv_idx = np.array([key_to_idx[s] for s in series_ids], dtype=np.int64)
+
+    mean_base = _eval_draws(yt, bs_nd)
+    mean_cand = _eval_draws(yt, cs_nd)
+    delta = mean_cand - mean_base
+
+    if n_series < 2 or not np.isfinite(delta):
+        return PairedSeriesTestResult(
+            mean_baseline=mean_base,
+            mean_candidate=mean_cand,
+            delta=delta,
+            ci_low=delta,
+            ci_high=delta,
+            p_value=1.0,
+            n_series=n_series,
+        )
+
+    obs = abs(delta)
+    if obs == 0.0:
+        p_val = 1.0
+    else:
+        bs_norm = _marginal_rank_normalize(bs_nd)
+        cs_norm = _marginal_rank_normalize(cs_nd)
+        rng_perm = np.random.default_rng(seed)
+        exceed = 0
+        tol = 1e-12 * max(1.0, obs)
+        swap_shape = (1, n_samples) if bs_nd.ndim == 2 else (1, n_samples, 1)
+        for _ in range(num_permutations):
+            swap_series = rng_perm.random(n_series) < 0.5
+            swap_mask = swap_series[inv_idx].reshape(swap_shape)
+            b_perm = np.where(swap_mask, cs_norm, bs_norm)
+            c_perm = np.where(swap_mask, bs_norm, cs_norm)
+            d_null = _eval_draws(yt, c_perm) - _eval_draws(yt, b_perm)
+            if np.isfinite(d_null) and abs(d_null) >= obs - tol:
+                exceed += 1
+        p_val = float((exceed + 1.0) / (num_permutations + 1.0))
+
+    # Series-level Cluster Bootstrap 95% CI
+    series_indices = [np.flatnonzero(inv_idx == s) for s in range(n_series)]
+    rng_boot = np.random.default_rng(seed)
+    boot_deltas: list[float] = []
+    for _ in range(num_resamples):
+        chosen = rng_boot.integers(0, n_series, size=n_series)
+        boot_idx = np.concatenate([series_indices[int(s)] for s in chosen])
+        db = _eval_draws(yt[boot_idx], cs_nd[:, boot_idx]) - _eval_draws(
+            yt[boot_idx], bs_nd[:, boot_idx]
+        )
+        if np.isfinite(db):
+            boot_deltas.append(db)
+
+    if boot_deltas:
+        lo, hi = np.percentile(np.asarray(boot_deltas, dtype=np.float64), [2.5, 97.5]).tolist()
+    else:
+        lo, hi = delta, delta
+
+    return PairedSeriesTestResult(
+        mean_baseline=mean_base,
+        mean_candidate=mean_cand,
+        delta=delta,
+        ci_low=float(lo),
+        ci_high=float(hi),
+        p_value=p_val,
+        n_series=n_series,
+    )
+
+
 def holm_bonferroni(p_values: Sequence[float], *, alpha: float = 0.05) -> list[tuple[float, bool]]:
     """Apply Holm-Bonferroni step-down adjustment, returning (adj_p, reject) per hypothesis."""
     m = len(p_values)
     if m == 0:
         return []
-    order = sorted(range(m), key=lambda i: p_values[i])
+    clean_p: list[float] = []
+    for i, p in enumerate(p_values):
+        pf = float(p)
+        if not math.isfinite(pf) or pf < 0.0 or pf > 1.0:
+            raise ValueError(
+                f"holm_bonferroni requires finite p-values in [0, 1], got p_values[{i}]={p!r}"
+            )
+        clean_p.append(pf)
+    order = sorted(range(m), key=lambda i: clean_p[i])
     adj = [0.0] * m
     running_max = 0.0
     for rank, orig_idx in enumerate(order):
-        val = min(1.0, float(p_values[orig_idx]) * float(m - rank))
+        val = min(1.0, clean_p[orig_idx] * float(m - rank))
         running_max = max(running_max, val)
         adj[orig_idx] = running_max
     return [(p_adj, p_adj <= alpha) for p_adj in adj]

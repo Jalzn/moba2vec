@@ -47,6 +47,7 @@ from moba2vec.readouts import (
 )
 from moba2vec.retrieval import MatchStyleRecord, evaluate_b1_retrieval
 from moba2vec.schema import (
+    B1_MASKED_EDGE_CL_INDICES,
     B1_MASKED_GLOBAL_INDICES,
     B1_MASKED_HERO_INDICES,
     EDGE_CL_DIM,
@@ -364,18 +365,22 @@ class TestWave1Readouts(unittest.TestCase):
                 sample = ds[0]
                 h_t = sample["hero_x"].numpy()
                 m_t = sample["map_x"].numpy()
+                mk_t = sample["map_mask"].numpy()
+                e_t = sample["edges_cl"].numpy()
                 g_t = sample["global_x"].numpy()
                 self.assertEqual(
                     float(np.max(np.abs(h_t[:, :, list(B1_MASKED_HERO_INDICES)]))), 0.0
                 )
                 self.assertEqual(float(np.max(np.abs(g_t[:, list(B1_MASKED_GLOBAL_INDICES)]))), 0.0)
-                is_b_or_r = (m_t[:, :, MAP_INDEX["is_building"]] > 0.5) | (
-                    m_t[:, :, MAP_INDEX["is_roshan"]] > 0.5
-                )
-                self.assertTrue(bool(np.any(is_b_or_r)))
                 self.assertEqual(
-                    float(np.max(np.abs(m_t[:, :, MAP_INDEX["hp_or_density"]][is_b_or_r]))), 0.0
+                    float(np.max(np.abs(e_t[:, :, :, list(B1_MASKED_EDGE_CL_INDICES)]))), 0.0
                 )
+                orig_b_or_r = (mx[:win_s, :, MAP_INDEX["is_building"]] > 0.5) | (
+                    mx[:win_s, :, MAP_INDEX["is_roshan"]] > 0.5
+                )
+                self.assertTrue(bool(np.any(orig_b_or_r)))
+                self.assertFalse(bool(np.any(mk_t[orig_b_or_r])))
+                self.assertEqual(float(np.max(np.abs(m_t[orig_b_or_r]))), 0.0)
 
             # 2. Verify exact T_180 invariance (< 1e-5) of z_sym and mirror_max
             fo = extract_rich_window_features(

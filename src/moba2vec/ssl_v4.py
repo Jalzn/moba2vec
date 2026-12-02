@@ -5,8 +5,9 @@ from __future__ import annotations
 import contextlib
 import copy
 import math
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast, final, override
 
@@ -15,8 +16,12 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from numpy.typing import NDArray
+from safetensors.torch import load_file
+from sklearn.metrics import normalized_mutual_info_score
 from torch.utils.data import DataLoader, Dataset
 
+from moba2vec.archetypes import B4B_OBJECTIVE_NAMES, ArchetypeWindow
+from moba2vec.baselines_tabular import b4b_objective_t_swap_indices
 from moba2vec.dataset import IndexedWindowDataset, ShardedMatchStore, WindowArrays
 from moba2vec.determinism import seed_everything, worker_init_fn
 from moba2vec.losses import sample_contiguous_block_mask, st_jepa_loss, update_ema_parameters
@@ -34,8 +39,9 @@ from moba2vec.model_v4 import (
     build_v4_state_recon_target,
 )
 from moba2vec.probes import series_subsample_mask
-from moba2vec.readouts import compute_b4b_metrics_with_ci, l2_normalize_rows
+from moba2vec.readouts import WhiteningTransform, compute_b4b_metrics_with_ci, l2_normalize_rows
 from moba2vec.schema import (
+    DEFAULT_STRIDE_S,
     DEFAULT_WINDOW_S,
     GLOBAL_INDEX,
     GLOBAL_MACRO_SHORTCUT_INDICES,
@@ -45,7 +51,7 @@ from moba2vec.schema import (
     HERO_MACRO_SHORTCUT_INDICES_V2,
     PREHORN_SECONDS,
     SCHEMA_VERSION_V2,
-    apply_event_tag_mask,
+    apply_event_tag_mask_window,
     apply_t_swap_window,
     infer_schema_version,
 )
@@ -1102,17 +1108,21 @@ class _V4EvalWindowDataset(Dataset[dict[str, torch.Tensor]]):
         win = self.store.read_window(mid, start_f, self.window_s)
         hero = win.hero_x
         m_x = win.map_x
+        m_mask = win.map_mask
+        edges = win.edges_cl
         glob = win.global_x
         if self.mask_event_tags:
-            h_m, m_m, g_m = apply_event_tag_mask(hero, m_x, glob)
+            h_m, m_m, mk_m, e_m, g_m = apply_event_tag_mask_window(hero, m_x, m_mask, edges, glob)
             hero = h_m.astype(np.float32, copy=False)
             m_x = m_m.astype(np.float32, copy=False)
+            m_mask = mk_m
+            edges = e_m.astype(np.float32, copy=False)
             glob = g_m.astype(np.float32, copy=False)
         return {
             "hero_x": torch.from_numpy(np.ascontiguousarray(hero, dtype=np.float32)),
             "map_x": torch.from_numpy(np.ascontiguousarray(m_x, dtype=np.float32)),
-            "map_mask": torch.from_numpy(np.ascontiguousarray(win.map_mask, dtype=np.bool_)),
-            "edges_cl": torch.from_numpy(np.ascontiguousarray(win.edges_cl, dtype=np.float32)),
+            "map_mask": torch.from_numpy(np.ascontiguousarray(m_mask, dtype=np.bool_)),
+            "edges_cl": torch.from_numpy(np.ascontiguousarray(edges, dtype=np.float32)),
             "global_x": torch.from_numpy(np.ascontiguousarray(glob, dtype=np.float32)),
         }
 
@@ -1280,6 +1290,415 @@ def build_v4_b1_multiscale_sym(feats: V4WindowFeatures) -> NDArray[np.float32]:
     return np.concatenate([l2_normalize_rows(b) for b in blocks], axis=1).astype(np.float32)
 
 
+def build_v4_b1_sym_absdiff(feats: V4WindowFeatures) -> NDArray[np.float32]:
+    """Strictly Z_2 (T_180)-invariant concatenation [z_sym, |z_diff|] for B1 retrieval."""
+    return np.concatenate(
+        [
+            np.asarray(feats.z_sym, dtype=np.float32),
+            np.abs(np.asarray(feats.z_diff, dtype=np.float32)),
+        ],
+        axis=1,
+    ).astype(np.float32, copy=False)
+
+
+def fit_transform_v4_b1_unwhitened_pca(
+    tr_feats: V4WindowFeatures,
+    ev_feats: V4WindowFeatures,
+    *,
+    n_components: int = 64,
+) -> dict[str, NDArray[np.float32]]:
+    """Fit unwhitened PCA (whiten_alpha=0.0) strictly on train_fit and transform eval features.
+
+    Returns L2-normalized embeddings for:
+      - ``z_sym_pca64``: unwhitened PCA-64 on even ``z_sym``
+      - ``z_sym_absdiff_pca64``: unwhitened PCA-64 on strictly Z_2-invariant ``[z_sym, |z_diff|]``
+    """
+    pca_sym = WhiteningTransform(
+        mode="soft_whiten",
+        whiten_alpha=0.0,
+        n_components=n_components,
+        l2_normalize=True,
+    ).fit(tr_feats.z_sym)
+    z_sym_pca = pca_sym.transform(ev_feats.z_sym)
+
+    tr_sd = build_v4_b1_sym_absdiff(tr_feats)
+    ev_sd = build_v4_b1_sym_absdiff(ev_feats)
+    pca_sd = WhiteningTransform(
+        mode="soft_whiten",
+        whiten_alpha=0.0,
+        n_components=n_components,
+        l2_normalize=True,
+    ).fit(tr_sd)
+    z_sd_pca = pca_sd.transform(ev_sd)
+    return {
+        "z_sym_pca64": z_sym_pca,
+        "z_sym_absdiff_pca64": z_sd_pca,
+    }
+
+
+def _js_divergence(p: NDArray[np.float64], q: NDArray[np.float64], eps: float = 1e-12) -> float:
+    """Jensen-Shannon divergence (nats) between two 1D probability vectors."""
+    ps = p / max(float(np.sum(p)), eps)
+    qs = q / max(float(np.sum(q)), eps)
+    m = 0.5 * (ps + qs)
+    kl_pm = float(
+        np.sum(np.where(ps > eps, ps * np.log(np.maximum(ps, eps) / np.maximum(m, eps)), 0.0))
+    )
+    kl_qm = float(
+        np.sum(np.where(qs > eps, qs * np.log(np.maximum(qs, eps) / np.maximum(m, eps)), 0.0))
+    )
+    return max(0.0, 0.5 * (kl_pm + kl_qm))
+
+
+def evaluate_dino_prototypes(
+    model: MOBA2VecV4,
+    store: ShardedMatchStore,
+    windows: Sequence[ArchetypeWindow],
+    *,
+    tau_t: float = 0.04,
+    window_s: int = DEFAULT_WINDOW_S,
+    batch_size: int = 128,
+    device: torch.device,
+    mask_event_tags: bool = False,
+    num_workers: int = 0,
+    use_amp_bf16: bool = True,
+    match_team_ids: Mapping[int, tuple[int, int]] | None = None,
+    top_k_profiles: int = 15,
+    expected_step_s: int | None = DEFAULT_STRIDE_S,
+    allow_uncentered: bool = False,
+) -> dict[str, object]:
+    """Audit emergent DINO prototypes on frozen MOBA2VecV4 evaluation windows.
+
+    Computes prototype utilization, soft/hard marginal entropy & effective prototypes exp(H),
+    B1 archetype purity & NMI (strictly on the 6 non-neutral archetypes), top-15 prototype
+    profiles (separating overall vs non-neutral purity), and contiguous match-level (z_sym)
+    Markov transition matrix summaries (global + deduplicated per-team) for interpretable B3.
+    """
+    center = model.dino_head.get_buffer("center").detach().float().to(device)
+    center_l2_norm = float(torch.linalg.norm(center).item())
+    center_max_abs = float(center.abs().max().item()) if center.numel() > 0 else 0.0
+    if center_max_abs == 0.0 and float(tau_t) < 0.08 and not allow_uncentered:
+        raise ValueError(
+            "DINO prototype audit detected an all-zero dino_head.center with sharp teacher "
+            f"temperature tau_t={tau_t}. Load stage1_ema_target.safetensors (where EMA center "
+            "updates are maintained) instead of stage1_online.safetensors, or pass "
+            "allow_uncentered=True explicitly."
+        )
+
+    n_proto = int(model.cfg.n_prototypes)
+    n_win = len(windows)
+    if n_win == 0:
+        return {
+            "num_windows": 0,
+            "num_prototypes": n_proto,
+            "tau_t": float(tau_t),
+            "mask_event_tags": bool(mask_event_tags),
+            "dino_center_l2_norm": center_l2_norm,
+            "dino_center_max_abs": center_max_abs,
+            "active_prototypes_gt_0_1pct": 0,
+            "marginal_entropy_nats": 0.0,
+            "effective_prototypes_exp_h": 1.0,
+            "hard_marginal_entropy_nats": 0.0,
+            "hard_effective_prototypes_exp_h": 1.0,
+            "archetype_purity": 0.0,
+            "archetype_nmi": 0.0,
+            "top_prototypes": [],
+            "markov_transition_summary": {
+                "transition_level": "match_level_z_sym",
+                "expected_step_s": expected_step_s,
+                "num_transitions": 0,
+                "num_contiguous_transitions": 0,
+                "num_skipped_gap_transitions": 0,
+                "self_transition_rate": 0.0,
+                "mean_transition_entropy_nats": 0.0,
+                "top_transitions": [],
+                "num_teams": 0,
+                "mean_team_self_transition_rate": 0.0,
+                "mean_pairwise_js_divergence": 0.0,
+                "top_teams": [],
+            },
+        }
+
+    items = [(w.match_id, w.start_frame) for w in windows]
+    ds = _V4EvalWindowDataset(store, items, window_s=window_s, mask_event_tags=mask_event_tags)
+    loader: DataLoader[dict[str, torch.Tensor]] = DataLoader(
+        ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=device.type == "cuda",
+    )
+
+    model.eval()
+    model.to(device)
+
+    probs_chunks: list[NDArray[np.float32]] = []
+    with torch.inference_mode():
+        for batch in loader:
+            hx = batch["hero_x"].to(device, non_blocking=True)
+            mx = batch["map_x"].to(device, non_blocking=True)
+            mk = batch["map_mask"].to(device, non_blocking=True)
+            ex = batch["edges_cl"].to(device, non_blocking=True)
+            gx = batch["global_x"].to(device, non_blocking=True)
+            with _autocast_ctx(device, use_amp_bf16):
+                out = model(hx, mx, mk, ex, gx, causal=False)
+                logits = model.dino_head(out["z_sym"])
+            p = F.softmax((logits.float() - center) / float(tau_t), dim=-1)
+            probs_chunks.append(p.cpu().numpy().astype(np.float32))
+
+    probs = np.concatenate(probs_chunks, axis=0)  # (N, K)
+    hard_ids = np.argmax(probs, axis=-1).astype(np.int64)  # (N,)
+
+    counts = np.bincount(hard_ids, minlength=n_proto)
+    fracs = counts.astype(np.float64) / float(n_win)
+    active_gt_01 = int(np.sum(fracs > 0.001))
+
+    # Soft & hard marginal entropy and effective prototype count exp(H) >= 1.0
+    p_soft = np.asarray(probs.mean(axis=0), dtype=np.float64)
+    p_soft = p_soft / max(float(p_soft.sum()), 1e-12)
+    soft_ent = float(
+        -np.sum(np.where(p_soft > 1e-12, p_soft * np.log(np.maximum(p_soft, 1e-12)), 0.0))
+    )
+    soft_ent = max(0.0, soft_ent)
+    eff_soft = float(math.exp(soft_ent))
+
+    hard_ent = float(
+        -np.sum(np.where(fracs > 1e-12, fracs * np.log(np.maximum(fracs, 1e-12)), 0.0))
+    )
+    hard_ent = max(0.0, hard_ent)
+    eff_hard = float(math.exp(hard_ent))
+
+    # B1 archetype alignment strictly on the 6 non-neutral B1 archetypes
+    non_neutral_idx = [i for i, w in enumerate(windows) if w.archetype != "neutral"]
+    if non_neutral_idx:
+        y_arch = np.array([windows[i].archetype_id for i in non_neutral_idx], dtype=np.int64)
+        c_nn = hard_ids[non_neutral_idx]
+        cluster_arch_counts: dict[int, Counter[int]] = defaultdict(Counter)
+        for cid, aid in zip(c_nn.tolist(), y_arch.tolist(), strict=True):
+            cluster_arch_counts[int(cid)][int(aid)] += 1
+        correct_purity = sum(max(cnts.values()) for cnts in cluster_arch_counts.values())
+        archetype_purity = float(correct_purity) / float(len(non_neutral_idx))
+        archetype_nmi = float(normalized_mutual_info_score(y_arch, c_nn))
+        archetype_nmi = max(0.0, min(1.0, archetype_nmi))
+    else:
+        archetype_purity = 0.0
+        archetype_nmi = 0.0
+
+    # Top-K prototype profiles sorted by descending hard count
+    order_k = np.argsort(-counts, kind="mergesort")
+    top_profiles: list[dict[str, object]] = []
+    for k_raw in order_k.tolist():
+        k = int(k_raw)
+        cnt_k = int(counts[k])
+        if cnt_k <= 0 or len(top_profiles) >= top_k_profiles:
+            break
+        idxs = np.flatnonzero(hard_ids == k)
+        arch_counter: Counter[str] = Counter()
+        nn_counter: Counter[str] = Counter()
+        game_times: list[float] = []
+        for idx in idxs.tolist():
+            w = windows[idx]
+            aname = str(w.archetype)
+            arch_counter[aname] += 1
+            if aname != "neutral":
+                nn_counter[aname] += 1
+            game_times.append(float(w.start_frame - PREHORN_SECONDS))
+        nn_cnt = int(sum(nn_counter.values()))
+        dom_overall_arch, dom_overall_cnt = arch_counter.most_common(1)[0]
+        dom_overall_purity = float(dom_overall_cnt) / float(cnt_k)
+        if nn_counter:
+            dom_nn_arch: str | None = nn_counter.most_common(1)[0][0]
+            dom_nn_cnt = int(nn_counter.most_common(1)[0][1])
+            dom_nn_purity = float(dom_nn_cnt) / float(nn_cnt)
+        else:
+            dom_nn_arch = None
+            dom_nn_purity = 0.0
+        top_profiles.append(
+            {
+                "prototype_id": k,
+                "count": cnt_k,
+                "fraction": float(fracs[k]),
+                "non_neutral_count": nn_cnt,
+                "non_neutral_fraction": float(nn_cnt) / float(cnt_k),
+                "mean_confidence": float(np.mean(probs[idxs, k])),
+                "dominant_overall_archetype": dom_overall_arch,
+                "dominant_overall_purity": dom_overall_purity,
+                "dominant_non_neutral_archetype": dom_nn_arch,
+                "dominant_non_neutral_purity": dom_nn_purity,
+                "dominant_archetype": (
+                    dom_nn_arch if dom_nn_arch is not None else dom_overall_arch
+                ),
+                "dominant_archetype_purity": (
+                    dom_nn_purity if dom_nn_arch is not None else dom_overall_purity
+                ),
+                "mean_game_time_s": float(np.mean(game_times)) if game_times else 0.0,
+                "archetype_counts": {a: int(c) for a, c in sorted(arch_counter.items())},
+            }
+        )
+
+    # Global & per-team match-level (z_sym) contiguous Markov transitions
+    by_match: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    for idx, w in enumerate(windows):
+        by_match[w.match_id].append((w.start_frame, int(hard_ids[idx])))
+
+    trans_counts = np.zeros((n_proto, n_proto), dtype=np.int64)
+    team_trans_counts: dict[int, NDArray[np.int64]] = {}
+    team_match_counts: Counter[int] = Counter()
+    num_skipped_gap_transitions = 0
+
+    for mid, seq in by_match.items():
+        seq.sort(key=lambda pair: pair[0])
+        if len(seq) < 2:
+            continue
+        teams_for_match: tuple[int, ...] = ()
+        if match_team_ids is not None and mid in match_team_ids:
+            r_tid, d_tid = match_team_ids[mid]
+            teams_for_match = tuple(sorted({t for t in (int(r_tid), int(d_tid)) if t > 0}))
+        match_contig = 0
+        for (sf_src, p_src), (sf_dst, p_dst) in zip(seq[:-1], seq[1:], strict=False):
+            if expected_step_s is not None and (int(sf_dst) - int(sf_src)) != int(expected_step_s):
+                num_skipped_gap_transitions += 1
+                continue
+            trans_counts[p_src, p_dst] += 1
+            match_contig += 1
+            for tid in teams_for_match:
+                if tid not in team_trans_counts:
+                    team_trans_counts[tid] = np.zeros((n_proto, n_proto), dtype=np.int64)
+                team_trans_counts[tid][p_src, p_dst] += 1
+        if match_contig > 0:
+            for tid in teams_for_match:
+                team_match_counts[tid] += 1
+
+    total_trans = int(trans_counts.sum())
+    if total_trans > 0:
+        self_rate = float(np.trace(trans_counts)) / float(total_trans)
+        row_sums = trans_counts.sum(axis=1)
+        row_ents: list[float] = []
+        row_weights: list[float] = []
+        for r in range(n_proto):
+            rs = int(row_sums[r])
+            if rs <= 0:
+                continue
+            rp = trans_counts[r].astype(np.float64) / float(rs)
+            ent_r = float(-np.sum(np.where(rp > 1e-12, rp * np.log(np.maximum(rp, 1e-12)), 0.0)))
+            row_ents.append(max(0.0, ent_r))
+            row_weights.append(float(rs))
+        mean_trans_ent = float(np.average(row_ents, weights=row_weights)) if row_ents else 0.0
+
+        # Top-10 non-self transitions
+        off_diag = trans_counts.copy()
+        np.fill_diagonal(off_diag, 0)
+        flat_idx = np.argsort(-off_diag.ravel(), kind="mergesort")
+        top_trans: list[dict[str, object]] = []
+        for fi in flat_idx.tolist():
+            src = int(fi) // n_proto
+            dst = int(fi) % n_proto
+            c_sd = int(off_diag[src, dst])
+            if c_sd <= 0 or len(top_trans) >= 10:
+                break
+            rs_src = int(row_sums[src])
+            top_trans.append(
+                {
+                    "src_prototype": src,
+                    "dst_prototype": dst,
+                    "count": c_sd,
+                    "cond_prob": float(c_sd) / float(max(1, rs_src)),
+                }
+            )
+    else:
+        self_rate = 0.0
+        mean_trans_ent = 0.0
+        top_trans = []
+
+    # Per-team match-level (z_sym) Markov transition summary for interpretable B3
+    eligible_teams = sorted(
+        (
+            tid
+            for tid, mcnt in team_match_counts.items()
+            if mcnt >= 2 and team_trans_counts[tid].sum() > 0
+        ),
+        key=lambda tid: (-team_match_counts[tid], tid),
+    )
+    team_self_rates: list[float] = []
+    team_flat_dists: list[NDArray[np.float64]] = []
+    top_team_rows: list[dict[str, object]] = []
+    for tid in eligible_teams:
+        mat = team_trans_counts[tid]
+        t_tot = int(mat.sum())
+        t_self = float(np.trace(mat)) / float(t_tot)
+        team_self_rates.append(t_self)
+        team_flat_dists.append(mat.ravel().astype(np.float64) / float(t_tot))
+        if len(top_team_rows) < 10:
+            off_t = mat.copy()
+            np.fill_diagonal(off_t, 0)
+            rs_t = mat.sum(axis=1)
+            f_t = np.argsort(-off_t.ravel(), kind="mergesort")
+            t_edges: list[dict[str, object]] = []
+            for fi in f_t.tolist():
+                src = int(fi) // n_proto
+                dst = int(fi) % n_proto
+                c_sd = int(off_t[src, dst])
+                if c_sd <= 0 or len(t_edges) >= 3:
+                    break
+                t_edges.append(
+                    {
+                        "src_prototype": src,
+                        "dst_prototype": dst,
+                        "count": c_sd,
+                        "cond_prob": float(c_sd) / float(max(1, int(rs_t[src]))),
+                    }
+                )
+            top_team_rows.append(
+                {
+                    "team_id": int(tid),
+                    "num_matches": int(team_match_counts[tid]),
+                    "num_transitions": t_tot,
+                    "self_transition_rate": t_self,
+                    "top_transitions": t_edges,
+                }
+            )
+
+    pairwise_js: list[float] = []
+    n_el = len(team_flat_dists)
+    for i in range(n_el):
+        for j in range(i + 1, n_el):
+            pairwise_js.append(_js_divergence(team_flat_dists[i], team_flat_dists[j]))
+
+    return {
+        "num_windows": n_win,
+        "num_non_neutral_windows": len(non_neutral_idx),
+        "num_prototypes": n_proto,
+        "tau_t": float(tau_t),
+        "mask_event_tags": bool(mask_event_tags),
+        "dino_center_l2_norm": center_l2_norm,
+        "dino_center_max_abs": center_max_abs,
+        "active_prototypes_gt_0_1pct": active_gt_01,
+        "marginal_entropy_nats": soft_ent,
+        "effective_prototypes_exp_h": eff_soft,
+        "hard_marginal_entropy_nats": hard_ent,
+        "hard_effective_prototypes_exp_h": eff_hard,
+        "archetype_purity": archetype_purity,
+        "archetype_nmi": archetype_nmi,
+        "top_prototypes": top_profiles,
+        "markov_transition_summary": {
+            "transition_level": "match_level_z_sym",
+            "expected_step_s": expected_step_s,
+            "num_transitions": total_trans,
+            "num_contiguous_transitions": total_trans,
+            "num_skipped_gap_transitions": num_skipped_gap_transitions,
+            "self_transition_rate": self_rate,
+            "mean_transition_entropy_nats": mean_trans_ent,
+            "top_transitions": top_trans,
+            "num_teams": len(eligible_teams),
+            "mean_team_self_transition_rate": (
+                float(np.mean(team_self_rates)) if team_self_rates else 0.0
+            ),
+            "mean_pairwise_js_divergence": (float(np.mean(pairwise_js)) if pairwise_js else 0.0),
+            "top_teams": top_team_rows,
+        },
+    }
+
+
 def build_v4_b4_multiscale(feats: V4WindowFeatures) -> NDArray[np.float32]:
     """Causal multi-scale B4 vector [z_full, seq_mean, seq_max, seq_delta, f_sym, f_diff]."""
     return np.concatenate(
@@ -1296,10 +1715,140 @@ def build_v4_b4_multiscale(feats: V4WindowFeatures) -> NDArray[np.float32]:
 
 
 # ---------------------------------------------------------------------------
-# Supervised E2E Identifiability Control (FrameEncoderV4 + EquivariantSegV4)
+# Supervised E2E Identifiability Control & SSL Fine-Tuning (v4)
 # ---------------------------------------------------------------------------
+def load_v4_backbone_from_ssl_checkpoint(
+    net: SupervisedE2EModelV4,
+    checkpoint_path: Path,
+    device: torch.device,
+) -> int:
+    """Strictly load frame_encoder.* and segment_encoder.* weights from a MOBA2VecV4 checkpoint.
+
+    Validates exact 1-to-1 key match and tensor shape parity on every backbone parameter/buffer
+    and fails loudly on any missing key, unexpected backbone key, or shape mismatch.
+    """
+    resolved = checkpoint_path.expanduser().resolve()
+    if not resolved.exists():
+        raise FileNotFoundError(f"SSL init checkpoint not found: {resolved}")
+    ckpt_state = load_file(str(resolved), device=str(device))
+
+    prefixes = ("frame_encoder.", "segment_encoder.")
+    ckpt_backbone = {k: v for k, v in ckpt_state.items() if k.startswith(prefixes)}
+    model_state = net.state_dict()
+    expected_backbone = {k: v for k, v in model_state.items() if k.startswith(prefixes)}
+
+    missing = sorted(set(expected_backbone.keys()) - set(ckpt_backbone.keys()))
+    unexpected = sorted(set(ckpt_backbone.keys()) - set(expected_backbone.keys()))
+    if missing or unexpected:
+        raise RuntimeError(
+            f"Strict backbone key mismatch loading {resolved}: "
+            f"missing={missing[:10]} (total {len(missing)}), "
+            f"unexpected={unexpected[:10]} (total {len(unexpected)})"
+        )
+
+    for k, exp_t in expected_backbone.items():
+        got_t = ckpt_backbone[k]
+        if tuple(got_t.shape) != tuple(exp_t.shape):
+            raise RuntimeError(
+                f"Shape mismatch for backbone tensor {k!r}: "
+                f"checkpoint={tuple(got_t.shape)} vs model={tuple(exp_t.shape)}"
+            )
+
+    frame_sd = {
+        k.removeprefix("frame_encoder."): v
+        for k, v in ckpt_backbone.items()
+        if k.startswith("frame_encoder.")
+    }
+    seg_sd = {
+        k.removeprefix("segment_encoder."): v
+        for k, v in ckpt_backbone.items()
+        if k.startswith("segment_encoder.")
+    }
+    net.frame_encoder.load_state_dict(frame_sd, strict=True)
+    net.segment_encoder.load_state_dict(seg_sd, strict=True)
+    return len(ckpt_backbone)
+
+
+def freeze_v4_l0_except_entity_pma(net: SupervisedE2EModelV4) -> tuple[int, int]:
+    """Freeze Level-0 frame_encoder params except entity_pma.*; return (frozen, trainable)."""
+    n_frozen = 0
+    n_trainable = 0
+    for name, param in net.frame_encoder.named_parameters():
+        if name.startswith("entity_pma."):
+            param.requires_grad_(True)
+            n_trainable += param.numel()
+        else:
+            param.requires_grad_(False)
+            n_frozen += param.numel()
+    return n_frozen, n_trainable
+
+
+def set_frozen_l0_eval_mode(net: SupervisedE2EModelV4) -> None:
+    """Disable Dropout on frozen L0 submodules while keeping trainable entity_pma in train mode."""
+    net.frame_encoder.eval()
+    net.frame_encoder.entity_pma.train()
+    for module in net.frame_encoder.modules():
+        if module is net.frame_encoder:
+            continue
+        params = list(module.parameters())
+        if params and any(p.requires_grad for p in params):
+            module.train()
+
+
+def build_v4_finetune_param_groups(
+    net: SupervisedE2EModelV4,
+    *,
+    base_lr: float,
+    weight_decay: float,
+    l0_lr_mult: float = 0.1,
+    l1_lr_mult: float = 0.33,
+    head_lr_mult: float = 1.0,
+) -> list[dict[str, object]]:
+    """Build AdamW parameter groups with layer-wise LR multipliers (L0 / L1 / Head) & WD split."""
+    no_decay_names = ("bias", "norm", "emb", "prototype", "seed", "quer", "mask_token")
+    buckets: dict[tuple[str, bool], list[nn.Parameter]] = defaultdict(list)
+    tier_mults = {
+        "l0": float(l0_lr_mult),
+        "l1": float(l1_lr_mult),
+        "head": float(head_lr_mult),
+    }
+
+    for name, param in net.named_parameters():
+        if not param.requires_grad:
+            continue
+        if name.startswith("frame_encoder."):
+            tier = "l0"
+        elif name.startswith("segment_encoder."):
+            tier = "l1"
+        else:
+            tier = "head"
+        lname = name.lower()
+        is_no_decay = param.ndim <= 1 or any(tok in lname for tok in no_decay_names)
+        buckets[(tier, is_no_decay)].append(param)
+
+    groups: list[dict[str, object]] = []
+    for tier in ("l0", "l1", "head"):
+        mult = tier_mults[tier]
+        for is_no_decay in (False, True):
+            params = buckets.get((tier, is_no_decay))
+            if not params:
+                continue
+            groups.append(
+                {
+                    "params": params,
+                    "lr": float(base_lr) * mult,
+                    "lr_mult": mult,
+                    "weight_decay": 0.0 if is_no_decay else float(weight_decay),
+                    "group_name": f"{tier}_{'no_decay' if is_no_decay else 'decay'}",
+                }
+            )
+    return groups
+
+
 @final
 class _SupervisedWindowDataset(Dataset[dict[str, torch.Tensor]]):
+    """Causal window dataset with exact Z_2 (T_swap) augmentation for B4a, B4b, and B4c."""
+
     def __init__(
         self,
         store: ShardedMatchStore,
@@ -1308,10 +1857,15 @@ class _SupervisedWindowDataset(Dataset[dict[str, torch.Tensor]]):
         y_cont: NDArray[np.float32] | None = None,  # (N,)
         *,
         window_s: int = DEFAULT_WINDOW_S,
+        augment_t_swap: bool = True,
+        force_t_swap: bool | None = None,
     ) -> None:
         self.base = IndexedWindowDataset(store, items, window_s=window_s)
         self.y_bin = np.asarray(y_bin, dtype=np.float32)
         self.y_cont = np.asarray(y_cont, dtype=np.float32) if y_cont is not None else None
+        self.augment_t_swap = bool(augment_t_swap)
+        self.force_t_swap = force_t_swap
+        self._b4b_swap_perm: tuple[int, ...] = b4b_objective_t_swap_indices()
 
     def __len__(self) -> int:
         return len(self.base)
@@ -1319,9 +1873,41 @@ class _SupervisedWindowDataset(Dataset[dict[str, torch.Tensor]]):
     @override
     def __getitem__(self, idx: int) -> dict[str, torch.Tensor]:
         out = self.base[idx]
-        out["y_bin"] = torch.from_numpy(self.y_bin[idx])
-        if self.y_cont is not None:
-            out["y_cont"] = torch.tensor(float(self.y_cont[idx]), dtype=torch.float32)
+        yb = self.y_bin[idx].copy()
+        yc = float(self.y_cont[idx]) if self.y_cont is not None else None
+
+        if self.force_t_swap is not None:
+            do_swap = bool(self.force_t_swap)
+        else:
+            do_swap = self.augment_t_swap and bool(float(torch.rand(1).item()) < 0.5)
+
+        if do_swap:
+            h_sw, m_sw, e_sw, g_sw = apply_t_swap_window(
+                out["hero_x"].numpy(),
+                out["map_x"].numpy(),
+                out["edges_cl"].numpy(),
+                out["global_x"].numpy(),
+            )
+            out["hero_x"] = torch.from_numpy(np.ascontiguousarray(h_sw, dtype=np.float32))
+            out["map_x"] = torch.from_numpy(np.ascontiguousarray(m_sw, dtype=np.float32))
+            out["edges_cl"] = torch.from_numpy(np.ascontiguousarray(e_sw, dtype=np.float32))
+            out["global_x"] = torch.from_numpy(np.ascontiguousarray(g_sw, dtype=np.float32))
+
+            if yb.shape[0] == 1 and yc is None:
+                yb = 1.0 - yb
+            elif yb.shape[0] == len(B4B_OBJECTIVE_NAMES):
+                yb = yb[list(self._b4b_swap_perm)]
+                if yc is not None:
+                    yc = -yc
+            else:
+                raise ValueError(
+                    f"Unsupported target layout for T_swap augmentation: "
+                    f"y_bin shape={yb.shape}, has_y_cont={yc is not None}"
+                )
+
+        out["y_bin"] = torch.from_numpy(np.ascontiguousarray(yb, dtype=np.float32))
+        if yc is not None:
+            out["y_cont"] = torch.tensor(yc, dtype=torch.float32)
         return out
 
 
@@ -1340,14 +1926,23 @@ def train_eval_supervised_e2e_v4(
     y_cont_train: NDArray[np.floating] | None = None,
     y_cont_tune: NDArray[np.floating] | None = None,
     y_cont_eval: NDArray[np.floating] | None = None,
+    tune_series: Sequence[str] | None = None,
     label_fraction: float = 1.0,
     window_s: int = DEFAULT_WINDOW_S,
     epochs: int = 12,
     patience: int = 3,
     batch_size: int = 64,
-    lr_grid: Sequence[float] = (3e-4, 1e-4),
+    lr_grid: Sequence[float] = (3e-5, 1e-4, 3e-4),
     weight_decay: float = 0.05,
     nw_loss_weight: float = 0.25,
+    augment_t_swap: bool = True,
+    backbone_dropout: float = 0.1,
+    warmup_epochs: int = 1,
+    init_checkpoint_path: Path | None = None,
+    l0_lr_mult: float = 0.1,
+    l1_lr_mult: float = 0.33,
+    head_lr_mult: float = 1.0,
+    freeze_l0_except_entity_pma: bool = False,
     num_workers: int = 0,
     use_amp_bf16: bool = True,
     grad_checkpointing: bool = True,
@@ -1356,9 +1951,12 @@ def train_eval_supervised_e2e_v4(
     bootstrap_resamples: int = 2000,
     out_preds: dict[str, NDArray[np.float64]] | None = None,
 ) -> dict[str, object]:
-    """Train SupervisedE2EModelV4 from scratch on causal B4a, B4b, or B4c windows.
+    """Train SupervisedE2EModelV4 (from scratch or SSL fine-tuning) on causal B4a/b/c windows.
 
     Model selection & early stopping run strictly on train_tune; evaluation strictly on eval.
+    When ``init_checkpoint_path`` is provided, loads ``frame_encoder.*`` and ``segment_encoder.*``
+    strictly from the SSL ``.safetensors`` checkpoint and applies layer-wise LR decay
+    (``l0_lr_mult / l1_lr_mult / head_lr_mult``).
     """
     is_multitask = y_cont_train is not None and y_cont_tune is not None and y_cont_eval is not None
     y_tr_2d = y_bin_train[:, None] if y_bin_train.ndim == 1 else y_bin_train
@@ -1371,6 +1969,17 @@ def train_eval_supervised_e2e_v4(
     sub_train_items = [train_items[i] for i in tr_idx.tolist()]
     sub_y_bin = y_tr_2d[tr_idx].astype(np.float32)
 
+    if tune_series is not None and label_fraction < 0.999:
+        tu_min = 2 if len(set(tune_series)) >= 2 else 1
+        tu_mask = series_subsample_mask(tune_series, label_fraction, seed + 1009, min_series=tu_min)
+        tu_idx = np.flatnonzero(tu_mask)
+        sub_tune_items = [tune_items[i] for i in tu_idx.tolist()]
+        sub_y_tu_bin = y_tu_2d[tu_idx].astype(np.float32)
+    else:
+        tu_idx = np.arange(len(tune_items), dtype=np.int64)
+        sub_tune_items = list(tune_items)
+        sub_y_tu_bin = y_tu_2d.astype(np.float32)
+
     nw_mean = 0.0
     nw_std = 1.0
     sub_y_cont: NDArray[np.float32] | None = None
@@ -1378,21 +1987,43 @@ def train_eval_supervised_e2e_v4(
     if is_multitask:
         assert y_cont_train is not None and y_cont_tune is not None
         raw_tr_c = np.asarray(y_cont_train, dtype=np.float64)[tr_idx]
-        nw_mean = float(np.mean(raw_tr_c))
-        nw_std = max(1e-6, float(np.std(raw_tr_c)))
+        raw_tu_c = np.asarray(y_cont_tune, dtype=np.float64)[tu_idx]
+        if augment_t_swap:
+            # Under exact symmetric T_swap augmentation, the augmented distribution [y, -y]
+            # has exact mean 0.0 and std sqrt(mean(y^2)), making y_cont -> -y_cont exact.
+            nw_mean = 0.0
+            nw_std = max(1e-6, float(np.sqrt(np.mean(raw_tr_c**2))))
+        else:
+            nw_mean = float(np.mean(raw_tr_c))
+            nw_std = max(1e-6, float(np.std(raw_tr_c)))
         sub_y_cont = ((raw_tr_c - nw_mean) / nw_std).astype(np.float32)
-        tu_y_cont = ((np.asarray(y_cont_tune, dtype=np.float64) - nw_mean) / nw_std).astype(
-            np.float32
-        )
+        tu_y_cont = ((raw_tu_c - nw_mean) / nw_std).astype(np.float32)
+
+    eff_cfg = replace(cfg, dropout=float(backbone_dropout))
 
     tr_ds = _SupervisedWindowDataset(
-        store, sub_train_items, sub_y_bin, sub_y_cont, window_s=window_s
+        store,
+        sub_train_items,
+        sub_y_bin,
+        sub_y_cont,
+        window_s=window_s,
+        augment_t_swap=augment_t_swap,
     )
     tu_ds = _SupervisedWindowDataset(
-        store, tune_items, y_tu_2d.astype(np.float32), tu_y_cont, window_s=window_s
+        store,
+        sub_tune_items,
+        sub_y_tu_bin,
+        tu_y_cont,
+        window_s=window_s,
+        augment_t_swap=False,
     )
     ev_ds = _SupervisedWindowDataset(
-        store, eval_items, y_ev_2d.astype(np.float32), None, window_s=window_s
+        store,
+        eval_items,
+        y_ev_2d.astype(np.float32),
+        None,
+        window_s=window_s,
+        augment_t_swap=False,
     )
 
     tr_gen = torch.Generator()
@@ -1425,6 +2056,14 @@ def train_eval_supervised_e2e_v4(
 
     bce_fn = nn.BCEWithLogitsLoss()
     huber_fn = nn.SmoothL1Loss(beta=1.0)
+    use_llrd = init_checkpoint_path is not None
+    eff_l0_mult = float(l0_lr_mult) if use_llrd else 1.0
+    eff_l1_mult = float(l1_lr_mult) if use_llrd else 1.0
+    eff_head_mult = float(head_lr_mult) if use_llrd else 1.0
+
+    steps_per_epoch = max(1, len(tr_loader))
+    total_steps = max(1, epochs * steps_per_epoch)
+    warmup_steps = max(0, int(warmup_epochs) * steps_per_epoch)
 
     best_tune_loss = float("inf")
     best_lr = float(lr_grid[0])
@@ -1434,24 +2073,43 @@ def train_eval_supervised_e2e_v4(
     for lr_i, lr in enumerate(lr_grid):
         seed_everything(seed + lr_i * 31, deterministic_algorithms=False)
         net = SupervisedE2EModelV4(
-            cfg,
+            eff_cfg,
             num_binary_targets=num_targets,
             predict_continuous=is_multitask,
         ).to(device)
-        net.set_grad_checkpointing(grad_checkpointing)
-        opt = torch.optim.AdamW(
-            build_adamw_param_groups(net, weight_decay), lr=float(lr), betas=(0.9, 0.95)
+        if init_checkpoint_path is not None:
+            load_v4_backbone_from_ssl_checkpoint(net, init_checkpoint_path, device)
+        if freeze_l0_except_entity_pma:
+            freeze_v4_l0_except_entity_pma(net)
+            net.set_grad_checkpointing(False)
+        else:
+            net.set_grad_checkpointing(grad_checkpointing)
+
+        pgroups = build_v4_finetune_param_groups(
+            net,
+            base_lr=float(lr),
+            weight_decay=weight_decay,
+            l0_lr_mult=eff_l0_mult,
+            l1_lr_mult=eff_l1_mult,
+            head_lr_mult=eff_head_mult,
         )
-        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs))
+        opt = torch.optim.AdamW(pgroups, lr=float(lr), betas=(0.9, 0.95))
 
         cfg_best_loss = float("inf")
         cfg_best_ep = 1
         cfg_best_state: dict[str, torch.Tensor] | None = None
         stale = 0
+        global_step = 0
 
         for ep in range(epochs):
             net.train()
+            if freeze_l0_except_entity_pma:
+                set_frozen_l0_eval_mode(net)
             for batch in tr_loader:
+                step_lr = _cosine_lr(global_step, total_steps, warmup_steps, float(lr))
+                for pg in opt.param_groups:
+                    pg["lr"] = step_lr * float(cast(float, pg["lr_mult"]))
+
                 hx = batch["hero_x"].to(device, non_blocking=True)
                 mx = batch["map_x"].to(device, non_blocking=True)
                 mk = batch["map_mask"].to(device, non_blocking=True)
@@ -1467,9 +2125,11 @@ def train_eval_supervised_e2e_v4(
                         yc = batch["y_cont"].to(device, non_blocking=True)
                         loss = loss + nw_loss_weight * huber_fn(reg_out.float(), yc.float())
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+                torch.nn.utils.clip_grad_norm_(
+                    [p for p in net.parameters() if p.requires_grad], 1.0
+                )
                 opt.step()
-            sched.step()
+                global_step += 1
 
             net.eval()
             tu_loss_sum = 0.0
@@ -1511,7 +2171,7 @@ def train_eval_supervised_e2e_v4(
 
     assert best_state is not None
     final_net = SupervisedE2EModelV4(
-        cfg,
+        eff_cfg,
         num_binary_targets=num_targets,
         predict_continuous=is_multitask,
     ).to(device)
@@ -1535,6 +2195,24 @@ def train_eval_supervised_e2e_v4(
                     (reg_out.float().cpu().numpy().astype(np.float64) * nw_std) + nw_mean
                 )
 
+    meta_out: dict[str, object] = {
+        "label_fraction": label_fraction,
+        "n_train": int(len(sub_train_items)),
+        "n_tune": int(len(sub_tune_items)),
+        "best_lr": best_lr,
+        "best_epoch": best_epoch,
+        "tune_loss": best_tune_loss,
+        "augment_t_swap": bool(augment_t_swap),
+        "backbone_dropout": float(backbone_dropout),
+        "warmup_epochs": int(warmup_epochs),
+        "freeze_l0_except_entity_pma": bool(freeze_l0_except_entity_pma),
+    }
+    if init_checkpoint_path is not None:
+        meta_out["init_checkpoint"] = str(init_checkpoint_path.expanduser().resolve())
+        meta_out["l0_lr_mult"] = eff_l0_mult
+        meta_out["l1_lr_mult"] = eff_l1_mult
+        meta_out["head_lr_mult"] = eff_head_mult
+
     ev_probs = np.concatenate(ev_prob_chunks, axis=0)
     if is_multitask:
         assert y_cont_eval is not None
@@ -1551,14 +2229,7 @@ def train_eval_supervised_e2e_v4(
             bootstrap_resamples=bootstrap_resamples,
             seed=seed,
         )
-        return {
-            "label_fraction": label_fraction,
-            "n_train": int(len(sub_train_items)),
-            "best_lr": best_lr,
-            "best_epoch": best_epoch,
-            "tune_loss": best_tune_loss,
-            **b4b_metrics,
-        }
+        return {**meta_out, **b4b_metrics}
 
     ev_p1 = ev_probs[:, 0]
     y_ev1 = y_ev_2d[:, 0].astype(np.int64)
@@ -1572,12 +2243,8 @@ def train_eval_supervised_e2e_v4(
         seed=seed,
     )
     return {
-        "label_fraction": label_fraction,
-        "n_train": int(len(sub_train_items)),
+        **meta_out,
         "n_eval": int(y_ev1.size),
-        "best_lr": best_lr,
-        "best_epoch": best_epoch,
-        "tune_loss": best_tune_loss,
         **metrics,
         "brier_ci95": [brier_ci.ci_low, brier_ci.ci_high],
     }

@@ -265,6 +265,7 @@ def _evaluate_b4_with_linear_probes(
                 label_fraction=frac,
                 seed=seed,
                 bootstrap_resamples=bootstrap_resamples,
+                tune_series=[s.series_group_id for s in b4a_tu],
             )
         if b4b_tr and b4b_tu and b4b_ev:
             b4b_res[fkey] = fit_eval_b4b_vaep_probe(
@@ -282,6 +283,7 @@ def _evaluate_b4_with_linear_probes(
                 label_fraction=frac,
                 seed=seed,
                 bootstrap_resamples=bootstrap_resamples,
+                tune_series=[s.series_group_id for s in b4b_tu],
             )
 
     # B4c broken down by k in {0, 3, 5}s at 100% labels
@@ -354,6 +356,7 @@ def _evaluate_b4_with_lgbm(
                 n_estimators=n_estimators,
                 n_jobs=n_jobs,
                 bootstrap_resamples=bootstrap_resamples,
+                val_series=[s.series_group_id for s in b4a_tu],
             )
         if b4b_tr and b4b_tu and b4b_ev:
             b4b_res[fkey] = fit_eval_lgbm_b4b_vaep(
@@ -373,6 +376,7 @@ def _evaluate_b4_with_lgbm(
                 n_estimators=n_estimators,
                 n_jobs=n_jobs,
                 bootstrap_resamples=bootstrap_resamples,
+                val_series=[s.series_group_id for s in b4b_tu],
             )
 
     for k in (0, 3, 5):
