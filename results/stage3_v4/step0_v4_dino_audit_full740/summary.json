@@ -1,0 +1,1995 @@
+{
+  "arm": "v4_dino_audit",
+  "b1_dual_mode": {
+    "event_tag_masked": {
+      "multiscale_z_sym_soft_whiten": {
+        "mAP": 0.1048980091385979,
+        "mAP_ci95": [
+          0.10425065386132987,
+          0.10555961115852869
+        ],
+        "mode": "event_tag_masked",
+        "mrr": 0.5217592376585566,
+        "ndcg_at_10": 0.21622865058169294,
+        "ndcg_at_10_ci95": [
+          0.21250968163074985,
+          0.22004581597155248
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.11159610958827854,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8707054279325066
+          },
+          "high_ground_siege": {
+            "mAP": 0.14558698919013233,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8612269938650307
+          },
+          "major_teamfight": {
+            "mAP": 0.08760885385424093,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.8193397452560437
+          },
+          "roshan_contest": {
+            "mAP": 0.051995353983977505,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.4590453741897466
+          },
+          "smoke_gank": {
+            "mAP": 0.1039546560260579,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.6334644563079517
+          },
+          "split_push_trade": {
+            "mAP": 0.023540393342948593,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.264919941775837
+          }
+        },
+        "recall_at_1": 0.360495798902854,
+        "recall_at_10": 0.8482049857648775,
+        "recall_at_20": 0.9299354211513089,
+        "recall_at_5": 0.725123255329491,
+        "recall_at_5_ci95": [
+          0.7194357903886748,
+          0.7308194707534719
+        ]
+      },
+      "native_z_sym": {
+        "mAP": 0.10310632107085727,
+        "mAP_ci95": [
+          0.10234025780766702,
+          0.10390482570461264
+        ],
+        "mode": "event_tag_masked",
+        "mrr": 0.4864690215189582,
+        "ndcg_at_10": 0.1965230932628677,
+        "ndcg_at_10_ci95": [
+          0.1928661232803266,
+          0.20026098071257678
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.1089639032767371,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8515958528156129
+          },
+          "high_ground_siege": {
+            "mAP": 0.1495436117254152,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8273619631901841
+          },
+          "major_teamfight": {
+            "mAP": 0.06710691828002767,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.7161424486612945
+          },
+          "roshan_contest": {
+            "mAP": 0.05522791614221452,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.4292869770182675
+          },
+          "smoke_gank": {
+            "mAP": 0.10333481840799785,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.6095813430738971
+          },
+          "split_push_trade": {
+            "mAP": 0.024565709071583623,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.23508005822416303
+          }
+        },
+        "recall_at_1": 0.3262967849454899,
+        "recall_at_10": 0.8231025623220609,
+        "recall_at_20": 0.9177834872578293,
+        "recall_at_5": 0.6876605791264495,
+        "recall_at_5_ci95": [
+          0.6815933716630718,
+          0.6939312198735543
+        ]
+      },
+      "native_z_sym_soft_whiten": {
+        "mAP": 0.10833359802189384,
+        "mAP_ci95": [
+          0.10753598980116433,
+          0.10916318274510617
+        ],
+        "mode": "event_tag_masked",
+        "mrr": 0.5040460187940007,
+        "ndcg_at_10": 0.21039047761748592,
+        "ndcg_at_10_ci95": [
+          0.20668685465334824,
+          0.21423667023480691
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.11580944303851055,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8680626143525106
+          },
+          "high_ground_siege": {
+            "mAP": 0.15880847149968513,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8422085889570552
+          },
+          "major_teamfight": {
+            "mAP": 0.0842193725608698,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.7845074083701585
+          },
+          "roshan_contest": {
+            "mAP": 0.05311075924485746,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.4310548025928108
+          },
+          "smoke_gank": {
+            "mAP": 0.10098825766275558,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.6073335206518685
+          },
+          "split_push_trade": {
+            "mAP": 0.02415162739120261,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.24672489082969432
+          }
+        },
+        "recall_at_1": 0.34480244427470313,
+        "recall_at_10": 0.8354628150822859,
+        "recall_at_20": 0.9233039372265814,
+        "recall_at_5": 0.7040136101659606,
+        "recall_at_5_ci95": [
+          0.6977649006152721,
+          0.710463941417758
+        ]
+      },
+      "z_sym_absdiff_pca64": {
+        "mAP": 0.10447659287951577,
+        "mAP_ci95": [
+          0.10363323909651273,
+          0.10534553982818054
+        ],
+        "mode": "event_tag_masked",
+        "mrr": 0.486255248663207,
+        "ndcg_at_10": 0.1980268443233557,
+        "ndcg_at_10_ci95": [
+          0.1945847863778024,
+          0.2017483505543941
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.11091333587865418,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8503760927017686
+          },
+          "high_ground_siege": {
+            "mAP": 0.15664604182075137,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8300613496932515
+          },
+          "major_teamfight": {
+            "mAP": 0.07117877236642728,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.7195217052248505
+          },
+          "roshan_contest": {
+            "mAP": 0.05104785213992219,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.417796110783736
+          },
+          "smoke_gank": {
+            "mAP": 0.09943028035787978,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.5951109862320877
+          },
+          "split_push_trade": {
+            "mAP": 0.023334064807612694,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.2445414847161572
+          }
+        },
+        "recall_at_1": 0.32702590097909867,
+        "recall_at_10": 0.821887368932713,
+        "recall_at_20": 0.915908617457121,
+        "recall_at_5": 0.6841885980140268,
+        "recall_at_5_ci95": [
+          0.6781536739962972,
+          0.6906989106670361
+        ]
+      },
+      "z_sym_pca64": {
+        "mAP": 0.10374109735760266,
+        "mAP_ci95": [
+          0.10290468479396317,
+          0.104607802990509
+        ],
+        "mode": "event_tag_masked",
+        "mrr": 0.48746043591139687,
+        "ndcg_at_10": 0.1986698330769068,
+        "ndcg_at_10_ci95": [
+          0.19507016228041957,
+          0.2024087537652058
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.11089475480163696,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8515958528156129
+          },
+          "high_ground_siege": {
+            "mAP": 0.1549468976135817,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8278527607361963
+          },
+          "major_teamfight": {
+            "mAP": 0.07128066054688419,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.7319989602287497
+          },
+          "roshan_contest": {
+            "mAP": 0.05047474191049372,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.4207424867413082
+          },
+          "smoke_gank": {
+            "mAP": 0.09864097584984165,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.6043832537229559
+          },
+          "split_push_trade": {
+            "mAP": 0.023281026496707827,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.2336244541484716
+          }
+        },
+        "recall_at_1": 0.32799805569057705,
+        "recall_at_10": 0.8208457745989862,
+        "recall_at_20": 0.9149017429345184,
+        "recall_at_5": 0.6875564196930769,
+        "recall_at_5_ci95": [
+          0.6815322760973972,
+          0.6938057441525758
+        ]
+      }
+    },
+    "full_stream": {
+      "multiscale_z_sym_soft_whiten": {
+        "mAP": 0.13459053206578353,
+        "mAP_ci95": [
+          0.13379413199567633,
+          0.1354284478730426
+        ],
+        "mode": "full_stream",
+        "mrr": 0.6360307944530048,
+        "ndcg_at_10": 0.29541357037793536,
+        "ndcg_at_10_ci95": [
+          0.2915839236357693,
+          0.29936627003996996
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.12189136548518746,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8780239886155723
+          },
+          "high_ground_siege": {
+            "mAP": 0.15578633165432632,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8408588957055215
+          },
+          "major_teamfight": {
+            "mAP": 0.09671051890986568,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.8310371718221992
+          },
+          "roshan_contest": {
+            "mAP": 0.18720142882697077,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.983794932233353
+          },
+          "smoke_gank": {
+            "mAP": 0.1354588013321337,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.8137117167743748
+          },
+          "split_push_trade": {
+            "mAP": 0.025932686453552314,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.28966521106259097
+          }
+        },
+        "recall_at_1": 0.48795222553989304,
+        "recall_at_10": 0.9129574335115617,
+        "recall_at_20": 0.9596208596625234,
+        "recall_at_5": 0.8297340462467884,
+        "recall_at_5_ci95": [
+          0.8248791502022905,
+          0.8348527496085402
+        ]
+      },
+      "native_z_sym": {
+        "mAP": 0.11645133979072082,
+        "mAP_ci95": [
+          0.11554932573852766,
+          0.11734781098924216
+        ],
+        "mode": "full_stream",
+        "mrr": 0.5813264508716942,
+        "ndcg_at_10": 0.2588946794773931,
+        "ndcg_at_10_ci95": [
+          0.25532412569670315,
+          0.26242505397330806
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.0889422627770639,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8526123195771498
+          },
+          "high_ground_siege": {
+            "mAP": 0.13677602283245216,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8220858895705522
+          },
+          "major_teamfight": {
+            "mAP": 0.09155738169498294,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.7746295814920717
+          },
+          "roshan_contest": {
+            "mAP": 0.12846464955379103,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.8223335297583971
+          },
+          "smoke_gank": {
+            "mAP": 0.1380144142255032,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.7872998033155381
+          },
+          "split_push_trade": {
+            "mAP": 0.022695082637686093,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.26564774381368267
+          }
+        },
+        "recall_at_1": 0.42677591833900425,
+        "recall_at_10": 0.8883758072356086,
+        "recall_at_20": 0.9468092493576835,
+        "recall_at_5": 0.7858482049857649,
+        "recall_at_5_ci95": [
+          0.781028500676374,
+          0.790919676758651
+        ]
+      },
+      "native_z_sym_soft_whiten": {
+        "mAP": 0.1235148057787286,
+        "mAP_ci95": [
+          0.12265173731790789,
+          0.12438950977049913
+        ],
+        "mode": "full_stream",
+        "mrr": 0.5982030899408683,
+        "ndcg_at_10": 0.2696765977484645,
+        "ndcg_at_10_ci95": [
+          0.26593559143490575,
+          0.27354494659408635
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.10641861080511432,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8611506403740598
+          },
+          "high_ground_siege": {
+            "mAP": 0.14336043528344003,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8319018404907975
+          },
+          "major_teamfight": {
+            "mAP": 0.08775226312634045,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.7936054068105017
+          },
+          "roshan_contest": {
+            "mAP": 0.15229917633576065,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.8482616381850324
+          },
+          "smoke_gank": {
+            "mAP": 0.13727557684270544,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.7937622927788704
+          },
+          "split_push_trade": {
+            "mAP": 0.024744414287894485,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.27583697234352256
+          }
+        },
+        "recall_at_1": 0.4483369210471495,
+        "recall_at_10": 0.893167141170752,
+        "recall_at_20": 0.9493437955697521,
+        "recall_at_5": 0.7977571002013749,
+        "recall_at_5_ci95": [
+          0.7926217102370223,
+          0.8029497806761947
+        ]
+      },
+      "z_sym_absdiff_pca64": {
+        "mAP": 0.11623218439990338,
+        "mAP_ci95": [
+          0.11529939859211612,
+          0.11716870702109324
+        ],
+        "mode": "full_stream",
+        "mrr": 0.5774509342299108,
+        "ndcg_at_10": 0.25590461159903366,
+        "ndcg_at_10_ci95": [
+          0.2523564845431612,
+          0.259391528736693
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.08820080915498138,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8457003455986989
+          },
+          "high_ground_siege": {
+            "mAP": 0.1363335398305779,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.8225766871165644
+          },
+          "major_teamfight": {
+            "mAP": 0.0902390969892485,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.7668312971146348
+          },
+          "roshan_contest": {
+            "mAP": 0.12128871530250514,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.8129051266941661
+          },
+          "smoke_gank": {
+            "mAP": 0.14227439129181327,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.7905310480472043
+          },
+          "split_push_trade": {
+            "mAP": 0.022728109289654783,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.27583697234352256
+          }
+        },
+        "recall_at_1": 0.4219151447816124,
+        "recall_at_10": 0.8865703770571488,
+        "recall_at_20": 0.9461148531351989,
+        "recall_at_5": 0.7839386153739324,
+        "recall_at_5_ci95": [
+          0.7788796209968721,
+          0.7889996266309396
+        ]
+      },
+      "z_sym_pca64": {
+        "mAP": 0.11393293423124672,
+        "mAP_ci95": [
+          0.11302376355601237,
+          0.11483287237813572
+        ],
+        "mode": "full_stream",
+        "mrr": 0.5761910571871018,
+        "ndcg_at_10": 0.25521570583909065,
+        "ndcg_at_10_ci95": [
+          0.2516434657396574,
+          0.25879685168977834
+        ],
+        "num_queries": 28802,
+        "num_series": 191,
+        "per_archetype": {
+          "early_laning_dive": {
+            "mAP": 0.08627254976946834,
+            "num_queries": 4919.0,
+            "recall_at_5": 0.8495629192925391
+          },
+          "high_ground_siege": {
+            "mAP": 0.13424181421567327,
+            "num_queries": 8150.0,
+            "recall_at_5": 0.818036809815951
+          },
+          "major_teamfight": {
+            "mAP": 0.09006395755461091,
+            "num_queries": 3847.0,
+            "recall_at_5": 0.7689108396152846
+          },
+          "roshan_contest": {
+            "mAP": 0.12046737856032413,
+            "num_queries": 3394.0,
+            "recall_at_5": 0.8152622274602239
+          },
+          "smoke_gank": {
+            "mAP": 0.13733977789174945,
+            "num_queries": 7118.0,
+            "recall_at_5": 0.7891261590334364
+          },
+          "split_push_trade": {
+            "mAP": 0.021924342776430444,
+            "num_queries": 1374.0,
+            "recall_at_5": 0.2678311499272198
+          }
+        },
+        "recall_at_1": 0.4206652315811402,
+        "recall_at_10": 0.8861190195125338,
+        "recall_at_20": 0.9460106937018262,
+        "recall_at_5": 0.7831400597180751,
+        "recall_at_5_ci95": [
+          0.778290394181968,
+          0.7881775339962775
+        ]
+      }
+    }
+  },
+  "checkpoint_source": "stage1_ema_target.safetensors",
+  "dino_center_l2_norm": 0.4306878447532654,
+  "dino_center_max_abs": 0.03660579398274422,
+  "dino_prototype_audit": {
+    "event_tag_masked": {
+      "active_prototypes_gt_0_1pct": 30,
+      "archetype_nmi": 0.08261120080217177,
+      "archetype_purity": 0.380181931810291,
+      "dino_center_l2_norm": 0.4306878447532654,
+      "dino_center_max_abs": 0.03660579398274422,
+      "effective_prototypes_exp_h": 19.728168220776546,
+      "hard_effective_prototypes_exp_h": 19.44130687283479,
+      "hard_marginal_entropy_nats": 2.9674000227415966,
+      "marginal_entropy_nats": 2.982047473391744,
+      "markov_transition_summary": {
+        "expected_step_s": 15,
+        "mean_pairwise_js_divergence": 0.024262729568541842,
+        "mean_team_self_transition_rate": 0.8175455747816134,
+        "mean_transition_entropy_nats": 0.5693870237728185,
+        "num_contiguous_transitions": 86678,
+        "num_skipped_gap_transitions": 0,
+        "num_teams": 60,
+        "num_transitions": 86678,
+        "self_transition_rate": 0.8188929140035534,
+        "top_teams": [
+          {
+            "num_matches": 53,
+            "num_transitions": 10721,
+            "self_transition_rate": 0.8167148586885552,
+            "team_id": 8291895,
+            "top_transitions": [
+              {
+                "cond_prob": 0.09481216457960644,
+                "count": 106,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.16195856873822975,
+                "count": 86,
+                "dst_prototype": 159,
+                "src_prototype": 167
+              },
+              {
+                "cond_prob": 0.23480662983425415,
+                "count": 85,
+                "dst_prototype": 147,
+                "src_prototype": 191
+              }
+            ]
+          },
+          {
+            "num_matches": 53,
+            "num_transitions": 10541,
+            "self_transition_rate": 0.8217436675837207,
+            "team_id": 9467224,
+            "top_transitions": [
+              {
+                "cond_prob": 0.09484346224677716,
+                "count": 103,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.18503937007874016,
+                "count": 94,
+                "dst_prototype": 159,
+                "src_prototype": 167
+              },
+              {
+                "cond_prob": 0.19775280898876405,
+                "count": 88,
+                "dst_prototype": 191,
+                "src_prototype": 252
+              }
+            ]
+          },
+          {
+            "num_matches": 48,
+            "num_transitions": 10265,
+            "self_transition_rate": 0.819094008767657,
+            "team_id": 8255888,
+            "top_transitions": [
+              {
+                "cond_prob": 0.0938388625592417,
+                "count": 99,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.21428571428571427,
+                "count": 84,
+                "dst_prototype": 191,
+                "src_prototype": 252
+              },
+              {
+                "cond_prob": 0.18201754385964913,
+                "count": 83,
+                "dst_prototype": 144,
+                "src_prototype": 120
+              }
+            ]
+          },
+          {
+            "num_matches": 47,
+            "num_transitions": 9602,
+            "self_transition_rate": 0.8162882732764007,
+            "team_id": 2163,
+            "top_transitions": [
+              {
+                "cond_prob": 0.0945273631840796,
+                "count": 95,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.09665871121718377,
+                "count": 81,
+                "dst_prototype": 252,
+                "src_prototype": 144
+              },
+              {
+                "cond_prob": 0.23684210526315788,
+                "count": 81,
+                "dst_prototype": 147,
+                "src_prototype": 191
+              }
+            ]
+          },
+          {
+            "num_matches": 43,
+            "num_transitions": 8898,
+            "self_transition_rate": 0.8201843110811419,
+            "team_id": 8261500,
+            "top_transitions": [
+              {
+                "cond_prob": 0.09561304836895389,
+                "count": 85,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.10139416983523447,
+                "count": 80,
+                "dst_prototype": 252,
+                "src_prototype": 144
+              },
+              {
+                "cond_prob": 0.24758842443729903,
+                "count": 77,
+                "dst_prototype": 147,
+                "src_prototype": 191
+              }
+            ]
+          },
+          {
+            "num_matches": 38,
+            "num_transitions": 7356,
+            "self_transition_rate": 0.8193311582381729,
+            "team_id": 2576071,
+            "top_transitions": [
+              {
+                "cond_prob": 0.09138381201044386,
+                "count": 70,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.17759562841530055,
+                "count": 65,
+                "dst_prototype": 144,
+                "src_prototype": 120
+              },
+              {
+                "cond_prob": 0.09785932721712538,
+                "count": 64,
+                "dst_prototype": 252,
+                "src_prototype": 144
+              }
+            ]
+          },
+          {
+            "num_matches": 37,
+            "num_transitions": 8252,
+            "self_transition_rate": 0.8183470673776054,
+            "team_id": 9572001,
+            "top_transitions": [
+              {
+                "cond_prob": 0.09198113207547169,
+                "count": 78,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.23859649122807017,
+                "count": 68,
+                "dst_prototype": 147,
+                "src_prototype": 191
+              },
+              {
+                "cond_prob": 0.20987654320987653,
+                "count": 68,
+                "dst_prototype": 191,
+                "src_prototype": 252
+              }
+            ]
+          },
+          {
+            "num_matches": 33,
+            "num_transitions": 6881,
+            "self_transition_rate": 0.8184856852201715,
+            "team_id": 9247354,
+            "top_transitions": [
+              {
+                "cond_prob": 0.09282700421940929,
+                "count": 66,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.16332378223495703,
+                "count": 57,
+                "dst_prototype": 159,
+                "src_prototype": 167
+              },
+              {
+                "cond_prob": 0.10144927536231885,
+                "count": 56,
+                "dst_prototype": 252,
+                "src_prototype": 144
+              }
+            ]
+          },
+          {
+            "num_matches": 33,
+            "num_transitions": 6425,
+            "self_transition_rate": 0.8236575875486382,
+            "team_id": 9338413,
+            "top_transitions": [
+              {
+                "cond_prob": 0.09495548961424333,
+                "count": 64,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.1863905325443787,
+                "count": 63,
+                "dst_prototype": 159,
+                "src_prototype": 167
+              },
+              {
+                "cond_prob": 0.2175732217573222,
+                "count": 52,
+                "dst_prototype": 191,
+                "src_prototype": 252
+              }
+            ]
+          },
+          {
+            "num_matches": 30,
+            "num_transitions": 6143,
+            "self_transition_rate": 0.8150740680449292,
+            "team_id": 9823272,
+            "top_transitions": [
+              {
+                "cond_prob": 0.09119010819165378,
+                "count": 59,
+                "dst_prototype": 206,
+                "src_prototype": 147
+              },
+              {
+                "cond_prob": 0.09848484848484848,
+                "count": 52,
+                "dst_prototype": 252,
+                "src_prototype": 144
+              },
+              {
+                "cond_prob": 0.2537313432835821,
+                "count": 51,
+                "dst_prototype": 147,
+                "src_prototype": 191
+              }
+            ]
+          }
+        ],
+        "top_transitions": [
+          {
+            "cond_prob": 0.09250469146704934,
+            "count": 838,
+            "dst_prototype": 206,
+            "src_prototype": 147
+          },
+          {
+            "cond_prob": 0.1674087266251113,
+            "count": 752,
+            "dst_prototype": 159,
+            "src_prototype": 167
+          },
+          {
+            "cond_prob": 0.24131016042780748,
+            "count": 722,
+            "dst_prototype": 147,
+            "src_prototype": 191
+          },
+          {
+            "cond_prob": 0.2070750647109577,
+            "count": 720,
+            "dst_prototype": 191,
+            "src_prototype": 252
+          },
+          {
+            "cond_prob": 0.09636290430814656,
+            "count": 718,
+            "dst_prototype": 252,
+            "src_prototype": 144
+          },
+          {
+            "cond_prob": 0.16588345864661655,
+            "count": 706,
+            "dst_prototype": 144,
+            "src_prototype": 120
+          },
+          {
+            "cond_prob": 0.12736699729486023,
+            "count": 565,
+            "dst_prototype": 244,
+            "src_prototype": 159
+          },
+          {
+            "cond_prob": 0.08144329896907217,
+            "count": 553,
+            "dst_prototype": 120,
+            "src_prototype": 244
+          },
+          {
+            "cond_prob": 0.2446043165467626,
+            "count": 544,
+            "dst_prototype": 134,
+            "src_prototype": 3
+          },
+          {
+            "cond_prob": 0.07687776141384389,
+            "count": 522,
+            "dst_prototype": 130,
+            "src_prototype": 244
+          }
+        ],
+        "transition_level": "match_level_z_sym"
+      },
+      "mask_event_tags": true,
+      "num_non_neutral_windows": 28802,
+      "num_prototypes": 256,
+      "num_windows": 87111,
+      "tau_t": 0.04,
+      "top_prototypes": [
+        {
+          "archetype_counts": {
+            "early_laning_dive": 716,
+            "high_ground_siege": 782,
+            "major_teamfight": 430,
+            "neutral": 7910,
+            "roshan_contest": 247,
+            "smoke_gank": 925,
+            "split_push_trade": 479
+          },
+          "count": 11489,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.2584520815870355,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.2584520815870355,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6884846374793281,
+          "fraction": 0.13188919883826383,
+          "mean_confidence": 0.997907280921936,
+          "mean_game_time_s": 1515.3838454173558,
+          "non_neutral_count": 3579,
+          "non_neutral_fraction": 0.31151536252067197,
+          "prototype_id": 206
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 1138,
+            "high_ground_siege": 960,
+            "major_teamfight": 461,
+            "neutral": 5403,
+            "roshan_contest": 418,
+            "smoke_gank": 453,
+            "split_push_trade": 253
+          },
+          "count": 9086,
+          "dominant_archetype": "early_laning_dive",
+          "dominant_archetype_purity": 0.3089872386641325,
+          "dominant_non_neutral_archetype": "early_laning_dive",
+          "dominant_non_neutral_purity": 0.3089872386641325,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.5946511116002642,
+          "fraction": 0.1043037044690108,
+          "mean_confidence": 0.9873638153076172,
+          "mean_game_time_s": 1562.3904908650672,
+          "non_neutral_count": 3683,
+          "non_neutral_fraction": 0.4053488883997359,
+          "prototype_id": 147
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 417,
+            "high_ground_siege": 243,
+            "major_teamfight": 178,
+            "neutral": 5233,
+            "roshan_contest": 178,
+            "smoke_gank": 1029,
+            "split_push_trade": 173
+          },
+          "count": 7451,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.46393146979260597,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.46393146979260597,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.7023218359951684,
+          "fraction": 0.08553454787569882,
+          "mean_confidence": 0.9712622761726379,
+          "mean_game_time_s": 1039.2256073010335,
+          "non_neutral_count": 2218,
+          "non_neutral_fraction": 0.29767816400483155,
+          "prototype_id": 144
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 135,
+            "high_ground_siege": 645,
+            "major_teamfight": 249,
+            "neutral": 4539,
+            "roshan_contest": 376,
+            "smoke_gank": 824,
+            "split_push_trade": 45
+          },
+          "count": 6813,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.3623570800351803,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.3623570800351803,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6662263320123294,
+          "fraction": 0.07821055894203947,
+          "mean_confidence": 0.9577550888061523,
+          "mean_game_time_s": 1592.6926464112726,
+          "non_neutral_count": 2274,
+          "non_neutral_fraction": 0.3337736679876706,
+          "prototype_id": 244
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 959,
+            "major_teamfight": 315,
+            "neutral": 3653,
+            "roshan_contest": 252,
+            "smoke_gank": 538,
+            "split_push_trade": 34
+          },
+          "count": 5751,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.4571020019065777,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.4571020019065777,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6351938793253348,
+          "fraction": 0.066019216861246,
+          "mean_confidence": 0.9866509437561035,
+          "mean_game_time_s": 1872.1778821074595,
+          "non_neutral_count": 2098,
+          "non_neutral_fraction": 0.3648061206746653,
+          "prototype_id": 41
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 301,
+            "major_teamfight": 228,
+            "neutral": 3656,
+            "roshan_contest": 388,
+            "smoke_gank": 449,
+            "split_push_trade": 39
+          },
+          "count": 5061,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.3195729537366548,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.3195729537366548,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.7223868800632286,
+          "fraction": 0.05809828839067397,
+          "mean_confidence": 0.9831883311271667,
+          "mean_game_time_s": 1881.674570243035,
+          "non_neutral_count": 1405,
+          "non_neutral_fraction": 0.2776131199367714,
+          "prototype_id": 134
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 56,
+            "high_ground_siege": 666,
+            "major_teamfight": 184,
+            "neutral": 2672,
+            "roshan_contest": 345,
+            "smoke_gank": 554,
+            "split_push_trade": 30
+          },
+          "count": 4507,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.3629427792915531,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.3629427792915531,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.5928555580208564,
+          "fraction": 0.05173858640125816,
+          "mean_confidence": 0.9640409350395203,
+          "mean_game_time_s": 1661.9014865764366,
+          "non_neutral_count": 1835,
+          "non_neutral_fraction": 0.40714444197914357,
+          "prototype_id": 167
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 344,
+            "high_ground_siege": 539,
+            "major_teamfight": 169,
+            "neutral": 2945,
+            "roshan_contest": 154,
+            "smoke_gank": 274,
+            "split_push_trade": 11
+          },
+          "count": 4436,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.3615023474178404,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.3615023474178404,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6638863841298467,
+          "fraction": 0.050923534341242783,
+          "mean_confidence": 0.9794827103614807,
+          "mean_game_time_s": 942.2948602344454,
+          "non_neutral_count": 1491,
+          "non_neutral_fraction": 0.3361136158701533,
+          "prototype_id": 159
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 651,
+            "high_ground_siege": 680,
+            "major_teamfight": 276,
+            "neutral": 2315,
+            "roshan_contest": 137,
+            "smoke_gank": 166,
+            "split_push_trade": 32
+          },
+          "count": 4257,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.35015447991761073,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.35015447991761073,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.5438101949729857,
+          "fraction": 0.04886868478148569,
+          "mean_confidence": 0.9443259835243225,
+          "mean_game_time_s": 1014.5172656800564,
+          "non_neutral_count": 1942,
+          "non_neutral_fraction": 0.45618980502701434,
+          "prototype_id": 120
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 278,
+            "major_teamfight": 242,
+            "neutral": 2405,
+            "roshan_contest": 130,
+            "smoke_gank": 448,
+            "split_push_trade": 69
+          },
+          "count": 3572,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.3838903170522708,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.3838903170522708,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6732922732362822,
+          "fraction": 0.04100515434330911,
+          "mean_confidence": 0.9733896255493164,
+          "mean_game_time_s": 1329.9860022396417,
+          "non_neutral_count": 1167,
+          "non_neutral_fraction": 0.3267077267637178,
+          "prototype_id": 119
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 769,
+            "high_ground_siege": 381,
+            "major_teamfight": 191,
+            "neutral": 1871,
+            "roshan_contest": 73,
+            "smoke_gank": 158,
+            "split_push_trade": 34
+          },
+          "count": 3477,
+          "dominant_archetype": "early_laning_dive",
+          "dominant_archetype_purity": 0.4788293897882939,
+          "dominant_non_neutral_archetype": "early_laning_dive",
+          "dominant_non_neutral_purity": 0.4788293897882939,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.538107563991947,
+          "fraction": 0.03991459172779557,
+          "mean_confidence": 0.9756041765213013,
+          "mean_game_time_s": 1127.079378774806,
+          "non_neutral_count": 1606,
+          "non_neutral_fraction": 0.4618924360080529,
+          "prototype_id": 252
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 634,
+            "high_ground_siege": 293,
+            "major_teamfight": 134,
+            "neutral": 1612,
+            "roshan_contest": 110,
+            "smoke_gank": 128,
+            "split_push_trade": 81
+          },
+          "count": 2992,
+          "dominant_archetype": "early_laning_dive",
+          "dominant_archetype_purity": 0.45942028985507244,
+          "dominant_non_neutral_archetype": "early_laning_dive",
+          "dominant_non_neutral_purity": 0.45942028985507244,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.5387700534759359,
+          "fraction": 0.03434698258543697,
+          "mean_confidence": 0.965695321559906,
+          "mean_game_time_s": 1169.894719251337,
+          "non_neutral_count": 1380,
+          "non_neutral_fraction": 0.4612299465240642,
+          "prototype_id": 191
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 217,
+            "major_teamfight": 205,
+            "neutral": 1585,
+            "roshan_contest": 89,
+            "smoke_gank": 467,
+            "split_push_trade": 22
+          },
+          "count": 2585,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.467,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.467,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6131528046421664,
+          "fraction": 0.029674782748447384,
+          "mean_confidence": 0.8915424346923828,
+          "mean_game_time_s": 1481.0135396518376,
+          "non_neutral_count": 1000,
+          "non_neutral_fraction": 0.38684719535783363,
+          "prototype_id": 187
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 27,
+            "major_teamfight": 1,
+            "neutral": 2340,
+            "roshan_contest": 4
+          },
+          "count": 2372,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.84375,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.84375,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.9865092748735245,
+          "fraction": 0.027229626568401236,
+          "mean_confidence": 0.9700549244880676,
+          "mean_game_time_s": 2625.8094435075886,
+          "non_neutral_count": 32,
+          "non_neutral_fraction": 0.013490725126475547,
+          "prototype_id": 7
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 204,
+            "major_teamfight": 142,
+            "neutral": 1423,
+            "roshan_contest": 160,
+            "smoke_gank": 270,
+            "split_push_trade": 27
+          },
+          "count": 2226,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.33623910336239105,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.33623910336239105,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6392632524707996,
+          "fraction": 0.02555360402245411,
+          "mean_confidence": 0.9753884077072144,
+          "mean_game_time_s": 1408.2951482479784,
+          "non_neutral_count": 803,
+          "non_neutral_fraction": 0.3607367475292004,
+          "prototype_id": 3
+        }
+      ]
+    },
+    "full_stream": {
+      "active_prototypes_gt_0_1pct": 76,
+      "archetype_nmi": 0.19540972884887922,
+      "archetype_purity": 0.5546142628984099,
+      "dino_center_l2_norm": 0.4306878447532654,
+      "dino_center_max_abs": 0.03660579398274422,
+      "effective_prototypes_exp_h": 58.47805330443807,
+      "hard_effective_prototypes_exp_h": 58.46202240532367,
+      "hard_marginal_entropy_nats": 4.068377353770377,
+      "marginal_entropy_nats": 4.068651526659655,
+      "markov_transition_summary": {
+        "expected_step_s": 15,
+        "mean_pairwise_js_divergence": 0.09989767832267461,
+        "mean_team_self_transition_rate": 0.7736559256341593,
+        "mean_transition_entropy_nats": 0.6990903194795829,
+        "num_contiguous_transitions": 86678,
+        "num_skipped_gap_transitions": 0,
+        "num_teams": 60,
+        "num_transitions": 86678,
+        "self_transition_rate": 0.7773714206603752,
+        "top_teams": [
+          {
+            "num_matches": 53,
+            "num_transitions": 10721,
+            "self_transition_rate": 0.7758604607779125,
+            "team_id": 8291895,
+            "top_transitions": [
+              {
+                "cond_prob": 0.212,
+                "count": 53,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              },
+              {
+                "cond_prob": 0.225531914893617,
+                "count": 53,
+                "dst_prototype": 235,
+                "src_prototype": 166
+              },
+              {
+                "cond_prob": 0.1840277777777778,
+                "count": 53,
+                "dst_prototype": 166,
+                "src_prototype": 191
+              }
+            ]
+          },
+          {
+            "num_matches": 53,
+            "num_transitions": 10541,
+            "self_transition_rate": 0.7783891471397401,
+            "team_id": 9467224,
+            "top_transitions": [
+              {
+                "cond_prob": 0.1806020066889632,
+                "count": 54,
+                "dst_prototype": 166,
+                "src_prototype": 191
+              },
+              {
+                "cond_prob": 0.27040816326530615,
+                "count": 53,
+                "dst_prototype": 149,
+                "src_prototype": 57
+              },
+              {
+                "cond_prob": 0.20703125,
+                "count": 53,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              }
+            ]
+          },
+          {
+            "num_matches": 48,
+            "num_transitions": 10265,
+            "self_transition_rate": 0.7850949829517779,
+            "team_id": 8255888,
+            "top_transitions": [
+              {
+                "cond_prob": 0.20425531914893616,
+                "count": 48,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              },
+              {
+                "cond_prob": 0.23414634146341465,
+                "count": 48,
+                "dst_prototype": 235,
+                "src_prototype": 166
+              },
+              {
+                "cond_prob": 0.2611111111111111,
+                "count": 47,
+                "dst_prototype": 142,
+                "src_prototype": 84
+              }
+            ]
+          },
+          {
+            "num_matches": 47,
+            "num_transitions": 9602,
+            "self_transition_rate": 0.7742137054780254,
+            "team_id": 2163,
+            "top_transitions": [
+              {
+                "cond_prob": 0.20704845814977973,
+                "count": 47,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              },
+              {
+                "cond_prob": 0.23979591836734693,
+                "count": 47,
+                "dst_prototype": 235,
+                "src_prototype": 166
+              },
+              {
+                "cond_prob": 0.35714285714285715,
+                "count": 45,
+                "dst_prototype": 113,
+                "src_prototype": 91
+              }
+            ]
+          },
+          {
+            "num_matches": 43,
+            "num_transitions": 8898,
+            "self_transition_rate": 0.7818610923803102,
+            "team_id": 8261500,
+            "top_transitions": [
+              {
+                "cond_prob": 0.2606060606060606,
+                "count": 43,
+                "dst_prototype": 142,
+                "src_prototype": 84
+              },
+              {
+                "cond_prob": 0.20673076923076922,
+                "count": 43,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              },
+              {
+                "cond_prob": 0.31851851851851853,
+                "count": 43,
+                "dst_prototype": 19,
+                "src_prototype": 142
+              }
+            ]
+          },
+          {
+            "num_matches": 38,
+            "num_transitions": 7356,
+            "self_transition_rate": 0.7782762370853725,
+            "team_id": 2576071,
+            "top_transitions": [
+              {
+                "cond_prob": 0.20430107526881722,
+                "count": 38,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              },
+              {
+                "cond_prob": 0.21839080459770116,
+                "count": 38,
+                "dst_prototype": 235,
+                "src_prototype": 166
+              },
+              {
+                "cond_prob": 0.1630901287553648,
+                "count": 38,
+                "dst_prototype": 166,
+                "src_prototype": 191
+              }
+            ]
+          },
+          {
+            "num_matches": 37,
+            "num_transitions": 8252,
+            "self_transition_rate": 0.7801745031507513,
+            "team_id": 9572001,
+            "top_transitions": [
+              {
+                "cond_prob": 0.1412639405204461,
+                "count": 38,
+                "dst_prototype": 166,
+                "src_prototype": 191
+              },
+              {
+                "cond_prob": 0.2032967032967033,
+                "count": 37,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              },
+              {
+                "cond_prob": 0.22289156626506024,
+                "count": 37,
+                "dst_prototype": 235,
+                "src_prototype": 166
+              }
+            ]
+          },
+          {
+            "num_matches": 33,
+            "num_transitions": 6881,
+            "self_transition_rate": 0.7820084290074117,
+            "team_id": 9247354,
+            "top_transitions": [
+              {
+                "cond_prob": 0.175,
+                "count": 35,
+                "dst_prototype": 91,
+                "src_prototype": 149
+              },
+              {
+                "cond_prob": 0.19540229885057472,
+                "count": 34,
+                "dst_prototype": 166,
+                "src_prototype": 191
+              },
+              {
+                "cond_prob": 0.20496894409937888,
+                "count": 33,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              }
+            ]
+          },
+          {
+            "num_matches": 33,
+            "num_transitions": 6425,
+            "self_transition_rate": 0.779455252918288,
+            "team_id": 9338413,
+            "top_transitions": [
+              {
+                "cond_prob": 0.2446043165467626,
+                "count": 34,
+                "dst_prototype": 149,
+                "src_prototype": 57
+              },
+              {
+                "cond_prob": 0.2558139534883721,
+                "count": 33,
+                "dst_prototype": 142,
+                "src_prototype": 84
+              },
+              {
+                "cond_prob": 0.20496894409937888,
+                "count": 33,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              }
+            ]
+          },
+          {
+            "num_matches": 30,
+            "num_transitions": 6143,
+            "self_transition_rate": 0.7779586521243692,
+            "team_id": 9823272,
+            "top_transitions": [
+              {
+                "cond_prob": 0.2054794520547945,
+                "count": 30,
+                "dst_prototype": 148,
+                "src_prototype": 99
+              },
+              {
+                "cond_prob": 0.22556390977443608,
+                "count": 30,
+                "dst_prototype": 235,
+                "src_prototype": 166
+              },
+              {
+                "cond_prob": 0.16483516483516483,
+                "count": 30,
+                "dst_prototype": 166,
+                "src_prototype": 191
+              }
+            ]
+          }
+        ],
+        "top_transitions": [
+          {
+            "cond_prob": 0.22319138019497178,
+            "count": 435,
+            "dst_prototype": 235,
+            "src_prototype": 166
+          },
+          {
+            "cond_prob": 0.17845394736842105,
+            "count": 434,
+            "dst_prototype": 166,
+            "src_prototype": 191
+          },
+          {
+            "cond_prob": 0.207673860911271,
+            "count": 433,
+            "dst_prototype": 148,
+            "src_prototype": 99
+          },
+          {
+            "cond_prob": 0.21671018276762402,
+            "count": 415,
+            "dst_prototype": 191,
+            "src_prototype": 148
+          },
+          {
+            "cond_prob": 0.263258785942492,
+            "count": 412,
+            "dst_prototype": 149,
+            "src_prototype": 57
+          },
+          {
+            "cond_prob": 0.34704370179948585,
+            "count": 405,
+            "dst_prototype": 113,
+            "src_prototype": 91
+          },
+          {
+            "cond_prob": 0.26609724047306177,
+            "count": 405,
+            "dst_prototype": 57,
+            "src_prototype": 235
+          },
+          {
+            "cond_prob": 0.3021690351533283,
+            "count": 404,
+            "dst_prototype": 19,
+            "src_prototype": 142
+          },
+          {
+            "cond_prob": 0.26026490066225166,
+            "count": 393,
+            "dst_prototype": 142,
+            "src_prototype": 84
+          },
+          {
+            "cond_prob": 0.3280467445742905,
+            "count": 393,
+            "dst_prototype": 68,
+            "src_prototype": 113
+          }
+        ],
+        "transition_level": "match_level_z_sym"
+      },
+      "mask_event_tags": false,
+      "num_non_neutral_windows": 28802,
+      "num_prototypes": 256,
+      "num_windows": 87111,
+      "tau_t": 0.04,
+      "top_prototypes": [
+        {
+          "archetype_counts": {
+            "high_ground_siege": 623,
+            "major_teamfight": 168,
+            "neutral": 2763,
+            "roshan_contest": 89,
+            "smoke_gank": 677,
+            "split_push_trade": 34
+          },
+          "count": 4354,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.42551854179761156,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.42551854179761156,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6345888837850253,
+          "fraction": 0.04998220660995741,
+          "mean_confidence": 0.9856595396995544,
+          "mean_game_time_s": 1706.6616903996326,
+          "non_neutral_count": 1591,
+          "non_neutral_fraction": 0.36541111621497474,
+          "prototype_id": 244
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 828,
+            "major_teamfight": 248,
+            "neutral": 2480,
+            "roshan_contest": 75,
+            "smoke_gank": 389,
+            "split_push_trade": 29
+          },
+          "count": 4049,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.5277246653919694,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.5277246653919694,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6124969128179798,
+          "fraction": 0.04648092663383499,
+          "mean_confidence": 0.991156280040741,
+          "mean_game_time_s": 1756.7448752778464,
+          "non_neutral_count": 1569,
+          "non_neutral_fraction": 0.38750308718202026,
+          "prototype_id": 41
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 696,
+            "major_teamfight": 148,
+            "neutral": 2263,
+            "roshan_contest": 183,
+            "smoke_gank": 254,
+            "split_push_trade": 2
+          },
+          "count": 3546,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.5424785658612626,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.5424785658612626,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6381838691483361,
+          "fraction": 0.040706684574852776,
+          "mean_confidence": 0.990033745765686,
+          "mean_game_time_s": 2481.8612521150594,
+          "non_neutral_count": 1283,
+          "non_neutral_fraction": 0.36181613085166386,
+          "prototype_id": 206
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 587,
+            "major_teamfight": 124,
+            "neutral": 1694,
+            "roshan_contest": 135,
+            "smoke_gank": 329,
+            "split_push_trade": 27
+          },
+          "count": 2896,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.48835274542429286,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.48835274542429286,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.5849447513812155,
+          "fraction": 0.03324494036344434,
+          "mean_confidence": 0.9854126572608948,
+          "mean_game_time_s": 1868.2769337016575,
+          "non_neutral_count": 1202,
+          "non_neutral_fraction": 0.4150552486187845,
+          "prototype_id": 167
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 96,
+            "major_teamfight": 211,
+            "neutral": 1925,
+            "roshan_contest": 111,
+            "smoke_gank": 389,
+            "split_push_trade": 72
+          },
+          "count": 2804,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.44254835039817975,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.44254835039817975,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6865192582025678,
+          "fraction": 0.03218881656736807,
+          "mean_confidence": 0.9846667051315308,
+          "mean_game_time_s": 1009.2261055634807,
+          "non_neutral_count": 879,
+          "non_neutral_fraction": 0.31348074179743224,
+          "prototype_id": 165
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 488,
+            "high_ground_siege": 36,
+            "major_teamfight": 105,
+            "neutral": 1385,
+            "roshan_contest": 36,
+            "smoke_gank": 215,
+            "split_push_trade": 178
+          },
+          "count": 2443,
+          "dominant_archetype": "early_laning_dive",
+          "dominant_archetype_purity": 0.4612476370510397,
+          "dominant_non_neutral_archetype": "early_laning_dive",
+          "dominant_non_neutral_purity": 0.4612476370510397,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.5669259107654523,
+          "fraction": 0.028044678628416617,
+          "mean_confidence": 0.9777883291244507,
+          "mean_game_time_s": 711.1768317642243,
+          "non_neutral_count": 1058,
+          "non_neutral_fraction": 0.4330740892345477,
+          "prototype_id": 149
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 387,
+            "high_ground_siege": 275,
+            "major_teamfight": 132,
+            "neutral": 1310,
+            "roshan_contest": 122,
+            "smoke_gank": 151,
+            "split_push_trade": 55
+          },
+          "count": 2432,
+          "dominant_archetype": "early_laning_dive",
+          "dominant_archetype_purity": 0.3449197860962567,
+          "dominant_non_neutral_archetype": "early_laning_dive",
+          "dominant_non_neutral_purity": 0.3449197860962567,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.5386513157894737,
+          "fraction": 0.027918402957146628,
+          "mean_confidence": 0.9747794270515442,
+          "mean_game_time_s": 1387.9934210526317,
+          "non_neutral_count": 1122,
+          "non_neutral_fraction": 0.4613486842105263,
+          "prototype_id": 191
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 7,
+            "neutral": 2243
+          },
+          "count": 2250,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 1.0,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 1.0,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.9968888888888889,
+          "fraction": 0.025829114577952266,
+          "mean_confidence": 0.9849709272384644,
+          "mean_game_time_s": 2747.266666666667,
+          "non_neutral_count": 7,
+          "non_neutral_fraction": 0.003111111111111111,
+          "prototype_id": 107
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 25,
+            "major_teamfight": 18,
+            "neutral": 1664,
+            "roshan_contest": 16,
+            "smoke_gank": 422,
+            "split_push_trade": 64
+          },
+          "count": 2209,
+          "dominant_archetype": "smoke_gank",
+          "dominant_archetype_purity": 0.7743119266055046,
+          "dominant_non_neutral_archetype": "smoke_gank",
+          "dominant_non_neutral_purity": 0.7743119266055046,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.7532820280669986,
+          "fraction": 0.02535845071230958,
+          "mean_confidence": 0.9780202507972717,
+          "mean_game_time_s": 769.9569941149841,
+          "non_neutral_count": 545,
+          "non_neutral_fraction": 0.24671797193300135,
+          "prototype_id": 68
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 40,
+            "high_ground_siege": 703,
+            "major_teamfight": 157,
+            "neutral": 922,
+            "roshan_contest": 103,
+            "smoke_gank": 149,
+            "split_push_trade": 15
+          },
+          "count": 2089,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.6023993144815767,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.6023993144815767,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.4413595021541407,
+          "fraction": 0.023980897934818793,
+          "mean_confidence": 0.9744767546653748,
+          "mean_game_time_s": 1851.275730014361,
+          "non_neutral_count": 1167,
+          "non_neutral_fraction": 0.5586404978458592,
+          "prototype_id": 120
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 625,
+            "major_teamfight": 60,
+            "neutral": 1374,
+            "smoke_gank": 3,
+            "split_push_trade": 23
+          },
+          "count": 2085,
+          "dominant_archetype": "early_laning_dive",
+          "dominant_archetype_purity": 0.8790436005625879,
+          "dominant_non_neutral_archetype": "early_laning_dive",
+          "dominant_non_neutral_purity": 0.8790436005625879,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6589928057553956,
+          "fraction": 0.023934979508902436,
+          "mean_confidence": 0.9746389389038086,
+          "mean_game_time_s": 252.76978417266187,
+          "non_neutral_count": 711,
+          "non_neutral_fraction": 0.3410071942446043,
+          "prototype_id": 99
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 470,
+            "major_teamfight": 138,
+            "neutral": 1315,
+            "roshan_contest": 10,
+            "smoke_gank": 134,
+            "split_push_trade": 6
+          },
+          "count": 2073,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.6200527704485488,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.6200527704485488,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6343463579353594,
+          "fraction": 0.023797224231153356,
+          "mean_confidence": 0.9759585857391357,
+          "mean_game_time_s": 2159.811866859624,
+          "non_neutral_count": 758,
+          "non_neutral_fraction": 0.3656536420646406,
+          "prototype_id": 147
+        },
+        {
+          "archetype_counts": {
+            "high_ground_siege": 241,
+            "major_teamfight": 38,
+            "neutral": 1363,
+            "roshan_contest": 88,
+            "smoke_gank": 231,
+            "split_push_trade": 5
+          },
+          "count": 1966,
+          "dominant_archetype": "high_ground_siege",
+          "dominant_archetype_purity": 0.3996683250414594,
+          "dominant_non_neutral_archetype": "high_ground_siege",
+          "dominant_non_neutral_purity": 0.3996683250414594,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.6932858596134283,
+          "fraction": 0.022568906337890736,
+          "mean_confidence": 0.9752494096755981,
+          "mean_game_time_s": 2323.7487283825026,
+          "non_neutral_count": 603,
+          "non_neutral_fraction": 0.30671414038657174,
+          "prototype_id": 144
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 687,
+            "high_ground_siege": 31,
+            "major_teamfight": 135,
+            "neutral": 931,
+            "roshan_contest": 2,
+            "smoke_gank": 21,
+            "split_push_trade": 142
+          },
+          "count": 1949,
+          "dominant_archetype": "early_laning_dive",
+          "dominant_archetype_purity": 0.674852652259332,
+          "dominant_non_neutral_archetype": "early_laning_dive",
+          "dominant_non_neutral_purity": 0.674852652259332,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.4776808619805028,
+          "fraction": 0.022373753027746208,
+          "mean_confidence": 0.9816895723342896,
+          "mean_game_time_s": 480.03078501795795,
+          "non_neutral_count": 1018,
+          "non_neutral_fraction": 0.5223191380194971,
+          "prototype_id": 166
+        },
+        {
+          "archetype_counts": {
+            "early_laning_dive": 792,
+            "high_ground_siege": 1,
+            "major_teamfight": 75,
+            "neutral": 1015,
+            "smoke_gank": 2,
+            "split_push_trade": 30
+          },
+          "count": 1915,
+          "dominant_archetype": "early_laning_dive",
+          "dominant_archetype_purity": 0.88,
+          "dominant_non_neutral_archetype": "early_laning_dive",
+          "dominant_non_neutral_purity": 0.88,
+          "dominant_overall_archetype": "neutral",
+          "dominant_overall_purity": 0.5300261096605744,
+          "fraction": 0.02198344640745715,
+          "mean_confidence": 0.9752683043479919,
+          "mean_game_time_s": 321.90078328981724,
+          "non_neutral_count": 900,
+          "non_neutral_fraction": 0.4699738903394256,
+          "prototype_id": 148
+        }
+      ]
+    }
+  },
+  "elapsed_s": 532.73,
+  "eval_split": "val",
+  "eval_val_rankme": 146.15863037109375,
+  "evaluated_weights": "ema",
+  "loaded_checkpoint": "/home/ubuntu/moba2vec-storage/checkpoints/stage3_v4/v4_full740_seed0/stage1_ema_target.safetensors",
+  "n_core_train_matches": 1759,
+  "n_train_fit_matches": 1482,
+  "n_train_tune_matches": 277,
+  "n_val_matches": 433,
+  "num_params": 20978586,
+  "profile": "full_740_v2",
+  "schema_version": 2,
+  "seed": 0,
+  "split_name": "split_b_cross_patch",
+  "subsample_seeds": [
+    0
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "arm": "compare_d7",
+  "baseline_dir": "/home/ubuntu/moba2vec/results/stage3_v4/step0_v4_pro_reval",
+  "candidate_dirs": [
+    "/home/ubuntu/moba2vec/results/stage3_v4/step0_v4_pro_no_fut_delta",
+    "/home/ubuntu/moba2vec/results/stage3_v4/step0_flat_stmae_v2"
+  ],
+  "git_sha": "306830a",
+  "timestamp_utc": "2026-12-03T21:42:32Z"
+}

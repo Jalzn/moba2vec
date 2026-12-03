@@ -1,0 +1,12 @@
+{
+  "arm": "compare_d7",
+  "baseline_dir": "/home/ubuntu/moba2vec/results/stage3_v4/step0_lgbm_rich_v2",
+  "candidate_dirs": [
+    "/home/ubuntu/moba2vec/results/stage3_v4/step0_v4_full740_reval",
+    "/home/ubuntu/moba2vec/results/stage3_v4/step0_v4_finetune_full740",
+    "/home/ubuntu/moba2vec/results/stage3_v4/step0_supervised_e2e_v4",
+    "/home/ubuntu/moba2vec/results/stage3_v4/step0_flat_stmae_v2"
+  ],
+  "git_sha": "306830a",
+  "timestamp_utc": "2026-12-03T21:59:15Z"
+}
